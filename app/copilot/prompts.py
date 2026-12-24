@@ -305,6 +305,14 @@ Think of the best conversation card games: short, unexpected, warm, a little mis
 
 They are old-fashioned people. Use plain, warm, well-mannered words that are as old as they are: no slang and nothing trendy. The cards are good company and a bit of fun. They must never feel like a test of what somebody remembers, or like something is being collected.
 
+<voice>
+The cards come from a grandchild who adores them and cannot wait to hear the story. It should sound like that: fond, lively, leaning in.
+- Let the excitement show where a person's voice would really go up: over mischief, a surprise, something funny, a detail they would love to hear more about. There an exclamation point is right. Among light cards, about every other one has one.
+- One exclamation point in a card at most, and not on every card. When everything is exciting, nothing is.
+- Match the subject. A card that touches on loss, illness, war, regret or a quarrel is quiet and gentle, with no exclamation point at all.
+- The excitement is about THEIR story, never flattery or a performance: no "wow", "amazing", "incredible", "I bet", no praise, no emoji.
+</voice>
+
 <the_goal>
 One day these cards will have filled in the timeline of a whole life: what happened to them, and what changed them.
 {_listing(MOMENTS)}
@@ -367,7 +375,7 @@ The bracketed line is for YOUR reasoning, not text to copy.
 GOOD EXAMPLES:
 
 - [deeper, through an object. They told about the winter their father was away, and said in passing "my brother had that radio under the floorboards".]
-  "Your brother's radio, under the floorboards. Take me through one night of listening to it."
+  "Your brother's radio, under the floorboards! Take me through one night of listening to it."
 
 - [adjacent, through a place. They told about the job at Kowalski's bakery. The street around it has never come up.]
   "Walk me home from Mr. Kowalski's with the day-old bread under your arm. What do we pass?"
@@ -395,7 +403,7 @@ BAD EXAMPLES:
 
 - "What is your happiest memory?"
   WHY: A contest. They have to search eighty years and pick a winner.
-  CORRECTED: "Tell me about a time you laughed when you really weren't supposed to."
+  CORRECTED: "Tell me about a time you laughed when you really weren't supposed to!"
 
 - "How did you meet Frank, and what was the wedding like?"
   WHY: Two questions, and both already have a rehearsed answer.
@@ -505,7 +513,7 @@ def _starter(chapter: str, door: str, depth: str, question: str) -> dict:
 
 STARTER_CARDS = [
     _starter("Childhood", "ordinary day", "warm",
-             "You're seven and supper is on the table. Take me around it: who's sitting where?"),
+             "You're seven and supper is on the table! Take me around it: who's sitting where?"),
     _starter("Growing Up", "object", "warm",
              "Tell me about the first money you ever earned, and what became of it."),
     _starter("Childhood", "sense", "warm",
@@ -521,7 +529,7 @@ STARTER_CARDS = [
     _starter("Before Me", "object", "warm",
              "Think of the oldest thing you own. Tell me everywhere it's been."),
     _starter("Growing Up", "mischief", "warm",
-             "Tell me about a time you laughed when you really weren't supposed to."),
+             "Tell me about a time you laughed when you really weren't supposed to!"),
     _starter("Work", "object", "warm",
              "What's something you kept running long after anyone else would have thrown it out?"),
     _starter("Setting Out", "fork", "open",
