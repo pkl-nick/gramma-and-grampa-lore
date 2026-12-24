@@ -1,11 +1,14 @@
 """The live connection, from the browser's side: real server, real WebSockets."""
 
+import contextlib
 import json
 import time
 
 import pytest
+from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
+from app.copilot.config import COPILOT_CONFIG
 from app.services import days, recordings
 from app.services.transcription import BYTES_PER_SECOND, from_wav
 
@@ -18,12 +21,14 @@ DAY = "2026-12-01"
 class Browser:
     """What app/static/js/today.js does: keeps the audio, sends what we do not have."""
 
+    path = "/gramma/listen"
+
     def __init__(self, address, recording="rec-1", day=DAY):
         self.address, self.recording, self.day = address, recording, day
         self.audio, self.passages, self.story = b"", [], None
 
     def connect(self):
-        self.socket = connect(f"ws://{self.address}/gramma/listen").__enter__()
+        self.socket = connect(f"ws://{self.address}{self.path}").__enter__()
         self.socket.send(json.dumps({"day": self.day, "recording": self.recording, "bytes": len(self.audio)}))
         first = self._next()
         if first["type"] == "ready":
@@ -107,7 +112,8 @@ def test_what_arrives_late_over_an_old_connection_is_not_counted_twice(app):
     new = Browser(app)
     new.audio = old.audio + say(2)
     assert new.connect().received == len(old.audio)
-    old._send(say(2))                   # was still under way when they came back
+    with contextlib.suppress(ConnectionClosed):     # the app may hang up on it at any point
+        old._send(say(2))               # was still under way when they came back
     old.socket.close(code=1001)         # and this is not them closing the page
     assert new.until("w1 w2").talk(say(3)).until("w1 w2 w3").finish() == "W1 w2 w3."
     assert the_recordings()[0]["seconds"] == len(new.audio) / BYTES_PER_SECOND
@@ -154,6 +160,13 @@ def test_walking_away_without_tapping_done_saves_the_story(app, monkeypatch):
 def test_adding_to_the_story_starts_a_new_paragraph(app):
     Browser(app, "rec-1").connect().talk(say(1)).finish()
     assert Browser(app, "rec-2").connect().talk(say(2)).finish() == "W1.\n\nW2."
+
+
+def test_on_a_site_of_their_own_the_name_is_left_out(app, monkeypatch):
+    monkeypatch.setitem(COPILOT_CONFIG, "addresses", {"gramma": app, "grandpa": "grandpa.test"})
+    browser = Browser(app)
+    browser.path = "/listen"
+    assert browser.connect().talk(say(1)).finish() == "W1."
 
 
 def test_the_page_is_told_what_can_be_taken_back(app):

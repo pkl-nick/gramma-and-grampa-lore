@@ -3,12 +3,12 @@
 {% block body %}
 <body class="today{{ ' photos' if collage }}{{ ' long' if record.card.question | length > 110 }}" style="--card: {{ CARD_COLORS[record.card.chapter] }}"
       data-state="{{ 'saved' if story else 'ready' }}" data-name="{{ storyteller.name }}" data-day="{{ record.day }}"
-      data-told='{{ told | tojson }}' data-undo="{{ url_for('main.undo', storyteller_id=storyteller.id, day=record.day) }}"
-      data-put-back="{{ url_for('main.put_back', storyteller_id=storyteller.id, day=record.day) }}"
-      data-listen="{{ url_for('main.today', storyteller_id=storyteller.id) }}/listen"
+      data-told='{{ told | tojson }}' data-undo="{{ link('main.undo', storyteller_id=storyteller.id, day=record.day) }}"
+      data-put-back="{{ link('main.put_back', storyteller_id=storyteller.id, day=record.day) }}"
+      data-listen="{{ link('main.today', storyteller_id=storyteller.id).rstrip('/') }}/listen"
       data-microphone="{{ url_for('static', filename='js/microphone.js') }}">
   {% include "collage.html" %}
-  <a class="menu" href="{{ url_for('main.stories', storyteller_id=storyteller.id) }}">
+  <a class="menu" href="{{ link('main.stories', storyteller_id=storyteller.id) }}">
     <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 4h24M2 12h24M2 20h24"/></svg>
     My Storybook
   </a>

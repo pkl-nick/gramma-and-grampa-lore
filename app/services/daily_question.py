@@ -35,7 +35,8 @@ _started = False
 
 # ── the message ─────────────────────────────────────────────────────────────
 def link_for(storyteller: dict, record: dict) -> str:
-    return f"{storytellers.address_of(storyteller)}/{storyteller['id']}/{record['day']}"
+    own = COPILOT_CONFIG["addresses"].get(storyteller["id"])       # which says whose it is
+    return f"{storytellers.address_of(storyteller)}{'' if own else '/' + storyteller['id']}/{record['day']}"
 
 
 def compose_email(storyteller: dict, record: dict) -> EmailMessage:

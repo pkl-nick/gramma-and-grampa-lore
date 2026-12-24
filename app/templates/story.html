@@ -3,7 +3,7 @@
 {% block body %}
 <body class="reading{{ ' photos' if collage }}" style="--card: {{ CARD_COLORS[entry.card.chapter] }}">
   {% include "collage.html" %}
-  <a class="menu" href="{{ url_for('main.stories', storyteller_id=storyteller.id) }}">
+  <a class="menu" href="{{ link('main.stories', storyteller_id=storyteller.id) }}">
     <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 4h24M2 12h24M2 20h24"/></svg>
     My Storybook
   </a>

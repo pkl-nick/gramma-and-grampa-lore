@@ -14,7 +14,7 @@ from .support.notes import card, notes
 ADMIN = "/admin"
 JPEG = b"\xff\xd8%s\xff\xd9"
 FORM = {"born": "1938", "about": "Grew up in Toronto.", "leave_alone": "The accident\n\n  Uncle Ray \n",
-        "email": " gramma@home.test ", "send_at": "08:30", "timezone": "America/Toronto"}
+        "email": " gramma@home.test ", "send_at": "08:30"}
 
 
 @pytest.fixture
@@ -52,7 +52,7 @@ def test_what_you_save_is_there_next_time_and_brings_new_questions(client, gpt, 
     assert (saved["born"], saved["leave_alone"], saved["email"]) == (1938, ["The accident", "Uncle Ray"], "gramma@home.test")
     page = read(client, ADMIN)
     assert 'value="1938"' in page and "The accident\nUncle Ray</textarea>" in page
-    assert '<option value="America/Toronto"' not in page and "<option selected>America/Toronto</option>" in page
+    assert 'value="08:30"' in page and "(Mountain Time)" in page and "<select" not in page and "/chat" not in page
 
 
 def test_a_change_that_is_not_about_them_writes_no_new_questions(client, gpt, no_catch_up):

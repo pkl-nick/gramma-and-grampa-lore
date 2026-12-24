@@ -119,8 +119,48 @@ def test_at_an_address_of_their_own_there_is_nothing_to_choose(client, clock, mo
     for host, name in (("gramma.test", "Gramma"), ("Grandpa.test", "Grandpa")):
         for address in ("/", "/a-wrong-turn"):
             page = client.get(address, base_url=f"https://{host}").get_data(as_text=True)
-            assert f"Good morning, {name}!" in page and f'data-listen="/{name.lower()}/listen"' in page
+            assert f"Good morning, {name}!" in page and 'data-listen="/listen"' in page
     assert "Tap your name." in client.get("/", base_url="https://stories.test").get_data(as_text=True)
+
+
+SITES = {"gramma": "gramma.test", "grandpa": "grandpa.test"}
+
+
+@pytest.fixture
+def on_her_site(client, tell, monkeypatch):
+    """Gets a page from Gramma's own site, with one story on it."""
+    monkeypatch.setitem(COPILOT_CONFIG, "addresses", SITES)
+    tell("2026-12-01", "It was winter.")
+    knowledge.update_day("gramma", "2026-12-01", memory={**notes("The snow", moments=[
+        {"what": "It snowed", "kind": "event", "when": "", "year": 1950}]), "read": "x"})
+    return lambda path, **how: client.open(path, base_url="https://gramma.test", **how)
+
+
+def test_on_their_own_site_no_address_has_a_name_in_it(on_her_site):
+    for path in ("/", "/2026-12-01", "/stories", "/stories/2026-12-01", "/chat", "/admin", "/admin/timeline"):
+        response = on_her_site(path)
+        page = response.get_data(as_text=True)
+        assert response.status_code == 200
+        seen = re.findall(r'(?:href|data-listen|data-undo|data-put-back|data-words)="([^"]*)"', page)
+        assert seen and not [address for address in seen if re.search("(?<!/)/(gramma|grandpa)", address)], path
+    assert 'href="https://grandpa.test/stories"' in on_her_site("/admin").get_data(as_text=True)
+    assert 'data-listen="/listen"' in on_her_site("/").get_data(as_text=True)
+    assert "It was winter." in on_her_site("/stories/2026-12-01").get_data(as_text=True)
+
+
+def test_everything_can_be_changed_at_a_plain_address(on_her_site):
+    fixed = on_her_site("/2026-12-01/words", method="POST", json={"text": "It was summer.", "parts": ["r-14"]})
+    assert fixed.get_json()["story"] == "It was summer."
+    assert on_her_site("/2026-12-01/undo", method="POST").get_json()["story"] == "It was winter."
+    assert on_her_site("/admin/grandpa/coming-up").status_code == 200
+
+
+def test_they_live_in_mountain_time_whatever_was_saved_before(monkeypatch):
+    from app.shared_utils.blob_factory import write_json
+    from app.copilot.config import storytellers_path
+    monkeypatch.setitem(COPILOT_CONFIG, "timezone", "America/Denver")
+    write_json(storytellers_path(), {"gramma": {"name": "Gramma", "timezone": "America/Los_Angeles"}})
+    assert storytellers.now_for(storytellers.get("gramma")).tzinfo.key == "America/Denver"
 
 
 def test_saving_one_of_them_keeps_the_other(client):

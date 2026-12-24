@@ -1,5 +1,6 @@
 """
-The live connection of the question page, at /<storyteller>/listen.
+The live connection of the question page, at /<storyteller>/listen, or simply /listen on a site
+of their own.
 
 The browser says which recording this is, then sends 16-bit mono 24 kHz audio as binary
 messages, and "done" when they tap the button. We answer with:
@@ -13,14 +14,16 @@ import json
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from ..services import recordings
+from ..services import recordings, storytellers
 
 # Words are gathered this long, so the page is not redrawn for every syllable.
 GATHER_SECONDS = 0.08
 
 
 async def listen(websocket: WebSocket) -> None:
-    storyteller_id = websocket.url.path.strip("/").split("/")[0]
+    storyteller_id = websocket.url.path.strip("/").split("/")[0].lower()
+    if storyteller_id == "listen":
+        storyteller_id = storytellers.id_at(websocket.headers.get("host", ""))
     await websocket.accept()
     try:
         hello = json.loads(await websocket.receive_text())

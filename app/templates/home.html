@@ -7,7 +7,7 @@
     <h1>Hello, {{ people | map(attribute="name") | join(" and ") }}!</h1>
     <p class="help">Who is telling a story today? Tap your name.</p>
     {% for person in people %}
-      <a class="open name" href="{{ url_for('main.today', storyteller_id=person.id) }}"><strong>{{ person.name }}</strong></a>
+      <a class="open name" href="{{ link('main.today', storyteller_id=person.id) }}"><strong>{{ person.name }}</strong></a>
     {% endfor %}
   </main>
 </body>

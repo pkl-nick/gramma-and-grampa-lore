@@ -46,7 +46,7 @@ $openai = "YOUR-OPENAI-RESOURCE"; $storage = "yourstoragename"
 az group create --name $group --location $region
 ```
 
-`$gramma = "janedoe"` becomes `janedoe.azurewebsites.net`. Azure gives an app one such name and has no `www.` version, so two names means two apps. They run the same code on the same plan, share one storage account, and each sends only its own person's email.
+`$gramma = "janedoe"` becomes `janedoe.azurewebsites.net`. Azure gives an app one such name and has no `www.` version, so two names means two apps. The name already says whose site it is, so the pages are simply `/stories`, `/chat` and `/admin` on both. They run the same code on the same plan, share one storage account, and each sends only its own person's email.
 
 ### 2. Azure OpenAI
 
@@ -139,7 +139,7 @@ It comes from your own Gmail, so they see your name and a reply reaches you.
 
 1. Turn on 2-Step Verification for your Google account, then make an app password at <https://myaccount.google.com/apppasswords> ([Google's instructions](https://support.google.com/accounts/answer/185833)).
 2. In the Azure portal, open each app's **Settings > Environment variables** and add `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` and `SENDER_NAME` (the name they know you by).
-3. On your page, fill in their email address, the time and their time zone, then press **Email it to me first** to see what they will get.
+3. On your page, fill in their email address and the time (Mountain Time, where they live; the `TIMEZONE` setting changes it), then press **Email it to me first** to see what they will get.
 
 It goes out at that time where they live, up to six hours late if the app was down, and not at all on a day they have already told their story. The button in it opens that day's question. If they open it days later, it still does, until that question has been answered.
 

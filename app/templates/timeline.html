@@ -13,7 +13,7 @@
       <h2>{{ part.years }}</h2>
       {% for moment in part.moments %}
       <p class="{{ moment.kind }}">
-        <a href="{{ url_for('main.story', storyteller_id=person.id, day=moment.day) }}">{{ moment.what }}</a>
+        <a href="{{ link('main.story', storyteller_id=person.id, day=moment.day) }}">{{ moment.what }}</a>
         <small>{{ moment.when or moment.year or "" }}</small>
         {% if moment.kind != "event" %}<b>{{ {"experience": "Changed things", "thought": "New way of seeing", "lesson": "Lesson"}[moment.kind] }}</b>{% endif %}
       </p>

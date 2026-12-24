@@ -14,11 +14,6 @@ from ..shared_utils.azure_clients import aoai_configured
 
 family = Blueprint("family", __name__, url_prefix="/admin")
 
-TIMEZONES = {
-    "America/St_Johns": "Newfoundland", "America/Halifax": "Atlantic", "America/New_York": "Eastern",
-    "America/Chicago": "Central", "America/Denver": "Mountain", "America/Phoenix": "Arizona",
-    "America/Los_Angeles": "Pacific", "America/Anchorage": "Alaska", "Pacific/Honolulu": "Hawaii",
-}
 
 
 @family.after_request
@@ -44,8 +39,7 @@ def _coming_up(storyteller: dict) -> list:
 @family.route("", strict_slashes=False)
 def page():
     people = [{**person, **_question(person), "coming_up": _coming_up(person)} for person in storytellers.everyone()]
-    return render_template("family.html", people=people, photos=photos.everything(), timezones=TIMEZONES,
-                           address_of=storytellers.address_of,
+    return render_template("family.html", people=people, photos=photos.everything(),
                            writes_questions=aoai_configured(), sends_email=daily_question.email_configured(),
                            sends_text=daily_question.text_configured())
 
@@ -55,7 +49,7 @@ def save(storyteller_id):
     person, form = _storyteller(storyteller_id), request.form
     changed = {**person, "born": int(form["born"] or 0), "about": form["about"].strip(),
                "email": form["email"].strip(), "phone": form.get("phone", person["phone"]).strip(),
-               "send_at": form["send_at"], "timezone": form["timezone"],
+               "send_at": form["send_at"],
                "leave_alone": [line.strip() for line in form["leave_alone"].splitlines() if line.strip()]}
     storytellers.save(changed)
     new_notes = any(changed[field] != person[field] for field in ("born", "about", "leave_alone"))

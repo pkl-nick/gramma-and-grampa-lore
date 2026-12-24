@@ -1,8 +1,8 @@
 """
 The grandparents this app is for.
 
-One small JSON document, changed on the admin page (app/main/family.py). A storyteller's
-id is also their address: Gramma's page is /gramma.
+One small JSON document, changed on the admin page (app/main/family.py). When one
+app serves both, a storyteller's id is also their address: Gramma's page is /gramma.
 """
 
 import threading
@@ -22,7 +22,7 @@ DEFAULTS = {
     "languages": ["en"],    # what they speak, as a hint for the live transcription
     "email": "",
     "phone": "",
-    "send_at": "09:00",     # when the day's question goes out, in their own timezone
+    "send_at": "09:00",     # when the day's question goes out, where they live
 }
 
 # How the page and the email say hello: a few for each part of the day.
@@ -46,7 +46,7 @@ def _saved() -> dict:
 
 
 def everyone() -> list:
-    return [{**DEFAULTS, "timezone": COPILOT_CONFIG["timezone"], **person, "id": storyteller_id}
+    return [{**DEFAULTS, **person, "timezone": COPILOT_CONFIG["timezone"], "id": storyteller_id}
             for storyteller_id, person in _saved().items()]
 
 
@@ -55,7 +55,7 @@ def get(storyteller_id: str):
 
 
 def save(storyteller: dict) -> None:
-    person = {key: value for key, value in storyteller.items() if key != "id"}
+    person = {key: value for key, value in storyteller.items() if key not in ("id", "timezone")}
     write_json(storytellers_path(), {**_saved(), storyteller["id"]: person})
 
 
@@ -66,10 +66,14 @@ def address_of(storyteller: dict) -> str:
     return f"https://{own}" if own else COPILOT_CONFIG["app_base_url"]
 
 
+def id_at(host: str) -> str:
+    """The id of the one whose own address this is, or "". Needs no storage."""
+    return next((who for who, own in COPILOT_CONFIG["addresses"].items() if own and own == host.lower()), "")
+
+
 def at(host: str):
     """The one whose own address this is, or None when it is everyone's."""
-    return next((person for person in everyone() if address_of(person) == f"https://{host.lower()}"
-                 and COPILOT_CONFIG["addresses"].get(person["id"])), None)
+    return get(id_at(host))
 
 
 def looked_after() -> list:

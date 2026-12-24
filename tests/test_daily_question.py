@@ -81,7 +81,7 @@ def test_with_an_app_for_each_of_them_every_app_keeps_to_its_own_person(gmail, c
         daily_question.send_due()
         message = gmail.sent[-1]
         name = app.split("//")[1].split(".")[0]
-        assert message["To"] == f"{name}@home.test" and f"{app}/{name}/2026-12-23" in message.as_string()
+        assert message["To"] == f"{name}@home.test" and f"{app}/2026-12-23" in message.as_string()
     assert len(gmail.sent) == 2
 
 

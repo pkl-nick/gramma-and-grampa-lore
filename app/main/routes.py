@@ -6,6 +6,7 @@ from flask import Blueprint, Response, abort, jsonify, render_template, request,
 
 from ..services import catch_up, chat, days, knowledge, photos, storytellers
 from ..shared_utils.azure_clients import aoai_configured
+from .addresses import link
 
 main = Blueprint("main", __name__)
 
@@ -122,11 +123,10 @@ def put_back(storyteller_id, day):
 
 # ── the family's chat ───────────────────────────────────────────────────────
 @main.route("/chat")
-@main.route("/chat/<storyteller_id>")
-def ask(storyteller_id=""):
+def ask():
     """Opens on the one whose address this is. The other one can be asked from there too."""
     people = storytellers.everyone()
-    asked = _storyteller(storyteller_id) if storyteller_id else storytellers.at(request.host) or people[0]
+    asked = storytellers.at(request.host) or people[0]
     return render_template("chat.html", asked=asked, people=people, addresses=[
         {"id": p["id"], "name": p["name"], "address": url_for("main.answer", storyteller_id=p["id"])} for p in
         sorted(people, key=lambda p: p["id"] != asked["id"])])
@@ -150,4 +150,4 @@ def answer(storyteller_id):
         return jsonify(error="I couldn't get to the stories just now. Please try again in a minute."), 503
     return jsonify(answer=found["answer"], stories=[
         {"title": s["title"], "day": long_date(s["day"]),
-         "address": url_for("main.story", storyteller_id=storyteller["id"], day=s["day"])} for s in found["stories"]])
+         "address": link("main.story", storyteller_id=storyteller["id"], day=s["day"])} for s in found["stories"]])

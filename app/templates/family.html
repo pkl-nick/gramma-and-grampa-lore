@@ -24,19 +24,13 @@
       </div>
     </section>
 
-    <section>
-      <h2>Chat with their stories</h2>
-      <p>Anyone in the family can ask what they have told so far, at <code>/chat</code> after either address.</p>
-      <p class="links">{% for person in people %}<a href="{{ address_of(person) }}/chat/{{ person.id }}">Ask {{ person.name }}</a>{% endfor %}</p>
-    </section>
-
     {% for person in people %}
     <section class="person"{% if writes_questions %} data-coming-up="{{ url_for('family.coming_up', storyteller_id=person.id) }}"{% endif %}>
       <h2>{{ person.name }}</h2>
       <p class="links">
-        <a href="{{ address_of(person) }}/{{ person.id }}">Question page</a>
-        <a href="{{ url_for('main.stories', storyteller_id=person.id) }}">Stories</a>
-        <a href="{{ url_for('family.timeline', storyteller_id=person.id) }}">Timeline</a>
+        <a href="{{ link('main.today', storyteller_id=person.id) }}">Question page</a>
+        <a href="{{ link('main.stories', storyteller_id=person.id) }}">Stories</a>
+        <a href="{{ link('family.timeline', storyteller_id=person.id) }}">Timeline</a>
       </p>
 
       <form action="{{ url_for('family.save', storyteller_id=person.id) }}">
@@ -51,13 +45,7 @@
         <div class="row">
           <label>Email<input type="email" name="email" value="{{ person.email }}" autocomplete="off"></label>
           {% if sends_text %}<label>Mobile<input type="tel" name="phone" value="{{ person.phone }}" placeholder="+14255550123" autocomplete="off"></label>{% endif %}
-          <label>Send at<input type="time" name="send_at" value="{{ person.send_at }}" required></label>
-          <label>Their time zone
-            <select name="timezone">
-              {% for zone, name in timezones.items() %}<option value="{{ zone }}"{{ " selected" if zone == person.timezone }}>{{ name }}</option>{% endfor %}
-              {% if person.timezone not in timezones %}<option selected>{{ person.timezone }}</option>{% endif %}
-            </select>
-          </label>
+          <label>Send at <small>(Mountain Time)</small><input type="time" name="send_at" value="{{ person.send_at }}" required></label>
         </div>
         {% if not sends_email %}<p class="off">The daily email is off until GMAIL_ADDRESS and GMAIL_APP_PASSWORD are set.</p>{% endif %}
         <button>Save</button> <span role="status"></span>

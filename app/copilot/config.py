@@ -62,8 +62,9 @@ COPILOT_CONFIG = {
     "twilio_auth_token": os.getenv("TWILIO_AUTH_TOKEN", "").strip(),
     "twilio_from": os.getenv("TWILIO_FROM", "").strip(),
 
-    # Decides when "today" starts, for a storyteller whose profile does not say.
-    "timezone": os.getenv("TIMEZONE", "America/Los_Angeles"),
+    # Where they live: Mountain Time, with daylight saving. Decides when "today" starts, when
+    # the email goes out and which hello they get.
+    "timezone": os.getenv("TIMEZONE", "America/Denver"),
 }
 
 

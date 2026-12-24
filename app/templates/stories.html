@@ -10,7 +10,7 @@
       {% for entry in told %}
         {% if loop.changed(entry.day | month) %}<h2>{{ entry.day | month }}</h2>{% endif %}
         <a class="open" style="--card: {{ CARD_COLORS[entry.card.chapter] }}"
-           href="{{ url_for('main.story', storyteller_id=storyteller.id, day=entry.day) }}">
+           href="{{ link('main.story', storyteller_id=storyteller.id, day=entry.day) }}">
           <strong>{{ entry.memory.title if entry.memory else entry.card.question }}</strong>
           <span>{{ entry.day | long_date }}</span>
         </a>
