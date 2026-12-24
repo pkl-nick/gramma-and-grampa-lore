@@ -11,19 +11,24 @@ are all made from them.
 """
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from ..copilot.config import audio_path, day_path
 from ..shared_utils.blob_factory import read_bytes, read_json, write_bytes, write_json
 from . import knowledge, questions
-from .storytellers import day_for, lock_for
+from .storytellers import day_for, gets_a_question, lock_for
 
 
 def today_for(storyteller: dict) -> dict:
-    """Today's document, drawing a question the first time anyone looks."""
+    """The document to answer today, drawing a question the first time anyone looks. On a day
+    without a new question that is still the last one: a question nobody was asked must not
+    count as one they did not want to answer."""
     storyteller_id, day = storyteller["id"], day_for(storyteller)
     with lock_for(storyteller_id):
         record = get_day(storyteller_id, day)
+        if record is None and not gets_a_question(storyteller, date.fromisoformat(day)):
+            earlier = [d["day"] for d in knowledge.load(storyteller_id) if d["day"] < day]
+            record = get_day(storyteller_id, earlier[-1]) if earlier else None
         if record is None:
             record = {"day": day, "card": questions.draw_card(storyteller), "recordings": []}
             write_json(day_path(storyteller_id, day), record)

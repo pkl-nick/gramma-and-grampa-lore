@@ -1,5 +1,5 @@
 """
-The day's question, sent to each grandparent every morning.
+The question, sent to each grandparent on a few days of the week (storytellers.gets_a_question).
 
 It goes out from your own Gmail, so it arrives from a name they know, and a reply comes
 straight back to you. A text through Twilio is optional and carries the same message.
@@ -102,11 +102,27 @@ def send_text(storyteller: dict, record: dict) -> None:
         raise RuntimeError(f"Twilio answered {response.status_code}: {response.text[:300]}")
 
 
-# ── once a day ──────────────────────────────────────────────────────────────
+# ── on time ─────────────────────────────────────────────────────────────────
+def _due_at(storyteller: dict, now: datetime) -> datetime:
+    return datetime.combine(now.date(), datetime.strptime(storyteller["send_at"], "%H:%M").time(), now.tzinfo)
+
+
 def is_due(storyteller: dict) -> bool:
     now = storytellers.now_for(storyteller)
-    due = datetime.combine(now.date(), datetime.strptime(storyteller["send_at"], "%H:%M").time(), now.tzinfo)
-    return due <= now < due + timedelta(hours=LATEST_HOURS)
+    due = _due_at(storyteller, now)
+    return storytellers.gets_a_question(storyteller, now.date()) and due <= now < due + timedelta(hours=LATEST_HOURS)
+
+
+def next_on(storyteller: dict) -> date:
+    """The day the next question goes out."""
+    now = storytellers.now_for(storyteller)
+    today = days.get_day(storyteller["id"], now.date().isoformat())
+    over = now >= _due_at(storyteller, now) + timedelta(hours=LATEST_HOURS) or bool(
+        today and (today.get("sent") or days.story_of(today)))
+    day = now.date() + timedelta(days=over)
+    while not storytellers.gets_a_question(storyteller, day):
+        day += timedelta(days=1)
+    return day
 
 
 def send_due() -> None:

@@ -93,7 +93,7 @@ def test_a_day_shows_its_question_summary_and_words(client, tell):
     page = read(client, "/gramma/stories/2026-12-01")
     assert knowledge.load("gramma")[0]["card"]["question"] in page
     assert "You told about the snow." in page and "<p>The snow was high.</p>" in page
-    assert "Back to today's question" in page and "My Storybook" in page
+    assert "Back to your question" in page and "My Storybook" in page
 
 
 def test_an_old_story_without_a_summary_does_not_promise_one(client, tell, clock):

@@ -58,12 +58,14 @@
           <label>Email<input type="email" name="email" value="{{ person.email }}" autocomplete="off"></label>
           {% if sends_text %}<label>Mobile<input type="tel" name="phone" value="{{ person.phone }}" placeholder="+14255550123" autocomplete="off"></label>{% endif %}
           <label>Send at <small>(Mountain Time)</small><input type="time" name="send_at" value="{{ person.send_at }}" required></label>
+          <label>Questions a week <small>(random days)</small><input type="number" name="per_week" value="{{ person.per_week }}" min="1" max="7" required></label>
         </div>
         {% if not sends_email %}<p class="off">The daily email is off until GMAIL_ADDRESS and GMAIL_APP_PASSWORD are set.</p>{% endif %}
+        {% if sends_email %}<p class="next">{{ person.next }}</p>{% endif %}
         <div class="actions"><button class="save">Save</button><span class="saved" role="status"></span></div>
       </form>
 
-      <h3>Today's question</h3>
+      <h3>Current question</h3>
       <blockquote>{{ person.question }}</blockquote>
       <div class="actions">
         <button type="button" class="plain" data-another="{{ url_for('family.another', storyteller_id=person.id) }}"{{ " hidden" if not person.can_change }}>Pick a different one</button>

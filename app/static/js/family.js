@@ -26,6 +26,7 @@
     if (answer.question) section.querySelector("blockquote").textContent = answer.question;
     if ("why_not" in answer) section.querySelector(".why-not").textContent = answer.why_not;
     if ("can_change" in answer) section.querySelector("[data-another]").hidden = !answer.can_change;
+    if (answer.next && section.querySelector(".next")) section.querySelector(".next").textContent = answer.next;
     if (answer.questions) showComingUp(section, answer.questions);
     if (answer.writing) showComingUp(section, []);
     waitForQuestions(section);
@@ -59,7 +60,7 @@
     another.addEventListener("click", () => tell(section, another, outcome, another.dataset.another, new FormData()));
     if (test) test.addEventListener("click", () => {
       const body = new FormData(), address = form.elements.email.value.trim();
-      if (address && !window.confirm(`Send today's question to ${address} right now?`)) return;
+      if (address && !window.confirm(`Send the current question to ${address} right now?`)) return;
       body.set("email", address);
       tell(section, test, outcome, test.dataset.testEmail, body);
     });

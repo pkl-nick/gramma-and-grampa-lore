@@ -5,8 +5,11 @@ One small JSON document, changed on the admin page (app/main/family.py). When on
 app serves both, a storyteller's id is also their address: Gramma's page is /gramma.
 """
 
+import random
 import threading
-from datetime import datetime
+from datetime import date, datetime
+from functools import lru_cache
+from itertools import combinations, pairwise
 from zoneinfo import ZoneInfo
 
 from ..copilot.config import COPILOT_CONFIG, storytellers_path
@@ -23,7 +26,8 @@ DEFAULTS = {
     "email": "",
     "phone": "",
     "dictated": {},         # the family's own recordings about them (services/notes.py)
-    "send_at": "09:00",     # when the day's question goes out, where they live
+    "send_at": "09:00",     # when a question goes out, where they live
+    "per_week": 3,          # on how many days of the week there is a new question
 }
 
 # How the page and the email say hello: a few for each part of the day.
@@ -91,6 +95,26 @@ def now_for(storyteller: dict) -> datetime:
 def day_for(storyteller: dict) -> str:
     """Today's date where they live, so the question changes at their midnight."""
     return now_for(storyteller).date().isoformat()
+
+
+def gets_a_question(storyteller: dict, day: date) -> bool:
+    """Whether this is one of the days with a new question. Which days those are is different
+    every week, so it never feels like a duty, and they are as far apart as they can be. The
+    week itself decides, so nothing has to be remembered and a restart changes nothing."""
+    year, week, weekday = day.isocalendar()
+    return weekday - 1 in _question_days(storyteller["id"], storyteller["per_week"], year, week)
+
+
+@lru_cache(maxsize=1000)
+def _question_days(storyteller_id: str, per_week: int, year: int, week: int) -> tuple:
+    """The days of one week, Monday is 0."""
+    before = _question_days(storyteller_id, per_week, year, week - 1) if week > 1 else ()
+
+    def back_to_back(days):
+        return sum(b - a == 1 for a, b in pairwise(days)) + (6 in before and 0 in days)
+    choices = list(combinations(range(7), per_week))
+    fewest = min(map(back_to_back, choices))
+    return random.Random(f"{storyteller_id} {year} {week}").choice([c for c in choices if back_to_back(c) == fewest])
 
 
 def hello(storyteller: dict) -> str:

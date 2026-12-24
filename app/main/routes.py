@@ -90,7 +90,7 @@ def story(storyteller_id, day):
     return _page(
         "story.html", storyteller, entry=entry, memory=entry["memory"],
         **_told(days.get_day(storyteller["id"], day)),
-        summary_is_coming=day == storytellers.day_for(storyteller))
+        summary_is_coming=day == days.today_for(storyteller)["day"])
 
 
 # ── second thoughts ─────────────────────────────────────────────────────────

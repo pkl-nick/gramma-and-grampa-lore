@@ -83,7 +83,7 @@ SOURCE_CONFIGS: Dict[ModelSource, ModelConfig] = {
     ModelSource.MEMORY_EXTRACTION: ModelConfig(GPT_61_TERRA_MODEL, 16000, "medium"),
     # Picking from a list, like few-shot selection.
     ModelSource.STORY_SELECTION: ModelConfig(GPT_6_LUNA_MODEL, 8000, "low"),
-    # The question is the product. It runs about once a day per person, in the
+    # The question is the product. It runs about once a story per person, in the
     # background, so neither the price nor the wait of high effort matters.
     ModelSource.QUESTION_DRAFTING: ModelConfig(GPT_62_SOL_MODEL, 32000, "high"),
     # Somebody is waiting for these two. Missing the right story means a wrong answer, so

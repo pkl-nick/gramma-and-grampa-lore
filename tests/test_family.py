@@ -14,7 +14,7 @@ from .support.notes import card, notes
 ADMIN = "/admin"
 JPEG = b"\xff\xd8%s\xff\xd9"
 FORM = {"born": "1938", "about": "Grew up in Toronto.", "leave_alone": "The accident\n\n  Uncle Ray \n",
-        "email": " gramma@home.test ", "send_at": "08:30"}
+        "email": " gramma@home.test ", "send_at": "08:30", "per_week": "2"}
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def test_nothing_the_grandparents_see_leads_to_it(client, tell):
 # ── what you know ───────────────────────────────────────────────────────────
 def test_what_you_save_is_there_next_time_and_brings_new_questions(client, gpt, no_catch_up):
     answer = client.post(f"{ADMIN}/gramma", data=FORM).get_json()
-    assert answer == {"message": "Saved.", "writing": True} and no_catch_up == ["gramma"]
+    assert (answer["message"], answer["writing"]) == ("Saved.", True) and no_catch_up == ["gramma"]
     saved = storytellers.get("gramma")
     assert (saved["born"], saved["leave_alone"], saved["email"]) == (1938, ["The accident", "Uncle Ray"], "gramma@home.test")
     page = read(client, ADMIN)
@@ -88,7 +88,7 @@ def test_an_answered_question_cannot_be_swapped(client, tell):
     tell("2026-12-01", "It was winter.")
     page = read(client, ADMIN)
     assert re.search(r'data-another="/admin/gramma/another" hidden>Pick a different one', page)
-    assert "Gramma has already answered this one, so it stays for today." in page
+    assert "Gramma has already answered this one, so it stays until the next one." in page
     assert "Grandpa has already" not in page and re.search(r'data-another="/admin/grandpa/another">Pick', page)
 
 

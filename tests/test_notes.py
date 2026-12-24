@@ -110,7 +110,7 @@ def test_it_can_be_taken_out_again_and_the_rest_of_the_page_keeps_it(gramma, clo
     notes.add("gramma", "about", "talk-1", "Pete was her brother.", 10, True, b"")
     client = pages.test_client()
     client.post("/admin/gramma", data={"born": "1938", "about": storytellers.get("gramma")["about"], "leave_alone": "",
-                                       "email": "", "send_at": "09:00"})
+                                       "email": "", "send_at": "09:00", "per_week": "3"})
     assert "talk-1" in storytellers.get("gramma")["dictated"]
     client.post("/admin/gramma/notes", data={"field": "about", "text": "Grew up in Saskatoon."})
     assert storytellers.get("gramma")["about"] == "Grew up in Saskatoon." and storytellers.get("gramma")["born"] == 1938

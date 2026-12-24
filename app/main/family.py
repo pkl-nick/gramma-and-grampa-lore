@@ -8,6 +8,7 @@ Nothing the grandparents see leads here, only so that they do not end up in it b
 """
 
 import re
+from datetime import datetime
 
 from flask import Blueprint, abort, jsonify, render_template, request, url_for
 
@@ -32,9 +33,18 @@ def _question(storyteller: dict) -> dict:
     record = days.today_for(storyteller)
     can_change = days.can_change_question(record)
     return {"question": record["card"]["question"], "can_change": can_change,
-            "why_not": "" if can_change else f"{storyteller['name']} has already answered this one, so it stays for today."
+            "why_not": "" if can_change else f"{storyteller['name']} has already answered this one, so it stays until the next one."
             if days.story_of(record) or record["recordings"] else
-            f"This one has already been emailed to {storyteller['name']}, so it stays for today."}
+            f"This one has already been emailed to {storyteller['name']}, so it stays until the next one."}
+
+
+def _next(storyteller: dict) -> str:
+    """When the next question goes out, in words."""
+    day = daily_question.next_on(storyteller)
+    when = "today" if day.isoformat() == storytellers.day_for(storyteller) else f"on {day:%A}, {day:%B} {day.day}"
+    hour = datetime.strptime(storyteller["send_at"], "%H:%M")
+    return (f"The next question goes out {when} at {hour.hour % 12 or 12}:{hour:%M %p}." if storyteller["email"]
+            else f"Nothing is sent without an email address. The next question would go out {when}.")
 
 
 def _coming_up(storyteller: dict) -> list:
@@ -43,7 +53,7 @@ def _coming_up(storyteller: dict) -> list:
 
 @family.route("", strict_slashes=False)
 def page():
-    people = [{**person, **_question(person), "coming_up": _coming_up(person), "told": days.told_stories(person["id"]),
+    people = [{**person, **_question(person), "coming_up": _coming_up(person), "next": _next(person), "told": days.told_stories(person["id"]),
                "again": days.to_tell_again(person["id"])} for person in storytellers.everyone()]
     return render_template("family.html", people=people, photos=photos.everything(),
                            writes_questions=aoai_configured(), sends_email=daily_question.email_configured(),
@@ -55,13 +65,13 @@ def save(storyteller_id):
     person, form = _storyteller(storyteller_id), request.form
     changed = {**person, "born": int(form["born"] or 0), "about": form["about"].replace("\r\n", "\n").strip(),
                "email": form["email"].strip(), "phone": form.get("phone", person["phone"]).strip(),
-               "send_at": form["send_at"]}
+               "send_at": form["send_at"], "per_week": min(max(int(form["per_week"] or 3), 1), 7)}
     changed = notes.write(changed, "leave_alone", form["leave_alone"])
     storytellers.save(changed)
     new_notes = any(changed[field] != person[field] for field in ("born", "about", "leave_alone"))
     if new_notes:
         catch_up.soon(person["id"])
-    return jsonify(message="Saved.", writing=new_notes and aoai_configured())
+    return jsonify(message="Saved.", writing=new_notes and aoai_configured(), next=_next(storytellers.get(person["id"])))
 
 
 @family.route("/<storyteller_id>/notes", methods=["POST"])
@@ -105,7 +115,7 @@ def change_story(storyteller_id, day, change):
         return jsonify(message=f"{person['name']} has already told it again.")
     changes[change](person["id"], day)
     catch_up.soon(person["id"], after=catch_up.AFTER_A_STORY)
-    where = "on the main page" if day == storytellers.day_for(person) else "at the top of My Storybook"
+    where = "on the main page" if day == days.today_for(person)["day"] else "at the top of My Storybook"
     return jsonify(**_question(person), message="It's back." if change == "put-back" else
                    f"Deleted. {person['name']} can tell it again: the question is waiting {where}.")
 

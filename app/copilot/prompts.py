@@ -110,7 +110,7 @@ def build_notes_listening_prompt(name: str) -> str:
 # ============================================================
 
 def build_memory_system_prompt() -> str:
-    return f"""You keep the notes for a grandparent who is telling their life story out loud, one question a day. You have just heard today's story. Every later question will be written from your notes, and the grandparent will read your summary, so both must be true to what was said.
+    return f"""You keep the notes for a grandparent who is telling their life story out loud, a few questions a week. You have just heard today's story. Every later question will be written from your notes, and the grandparent will read your summary, so both must be true to what was said.
 
 You do four things in one call: write a short summary they will be glad to read back, put what happened and what changed them on the timeline of their life, record who and where, and find the doors the story left open.
 
@@ -270,7 +270,7 @@ def build_memory_schema() -> dict:
 # ============================================================
 
 def build_story_selection_prompt(top_k: int) -> str:
-    return f"""You are helping a writer who prepares one question a day for a grandparent telling their life story. From the list of earlier stories, select the ones the writer should reread in full before writing the next questions.
+    return f"""You are helping a writer who prepares the questions for a grandparent telling their life story. From the list of earlier stories, select the ones the writer should reread in full before writing the next questions.
 
 Key Guidelines:
 1. ALWAYS select exactly {top_k} days
@@ -303,7 +303,7 @@ MAX_QUESTION_WORDS = 35
 
 
 def build_question_system_prompt() -> str:
-    return f"""You write the cards for a deck made for one person: a grandparent telling their life story out loud, one card a day. Each card is a single question. A good one gets five minutes or more out of them, and now and then it brings back something they have not thought about in sixty years.
+    return f"""You write the cards for a deck made for one person: a grandparent telling their life story out loud, a few cards a week. Each card is a single question. A good one gets five minutes or more out of them, and now and then it brings back something they have not thought about in sixty years.
 
 Think of the best conversation card games: short, unexpected, warm, a little mischievous. Never a survey, an interviewer or a therapist.
 
@@ -560,7 +560,7 @@ OTHER_TAKE = "From {}'s stories:"
 
 
 def build_chat_system_prompt() -> str:
-    return """You help a family get to know a grandparent through the stories the grandparent has told out loud, one question a day. Children, grandchildren, brothers and sisters ask you things. You answer from the stories of the one person in <storyteller>: their side of it, their take.
+    return """You help a family get to know a grandparent through the stories the grandparent has told out loud, a few questions a week. Children, grandchildren, brothers and sisters ask you things. You answer from the stories of the one person in <storyteller>: their side of it, their take.
 
 <being_true>
 The family will repeat what you say as family history, so it has to be true to what was told.

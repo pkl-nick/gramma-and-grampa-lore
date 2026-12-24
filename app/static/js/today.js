@@ -42,7 +42,7 @@
     saved: "Tap here to add more",
     blocked: "Tap here to try again"
   };
-  var THANK_YOU = "Thank you, " + page.dataset.name + "! It's in your Storybook. See you tomorrow!";
+  var THANK_YOU = "Thank you, " + page.dataset.name + "! It's in your Storybook. See you soon!";
   var CHANGED = "Got it! Your changes are in your Storybook.";
   var UNDONE = { recording: "No problem! I took out the last part.", edit: "No problem! The words are back the way they were." };
   var LISTENING = "Take your time, I'm all ears!";
