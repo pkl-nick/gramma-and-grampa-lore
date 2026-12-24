@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ storyteller.name }}'s Storybook{% endblock %}
+{% block body %}
+<body class="reading{{ ' photos' if collage }}">
+  {% include "collage.html" %}
+  <main>
+    <h1>{{ storyteller.name }}'s Storybook</h1>
+    {% if told %}
+      <p class="help">Tap a story to read it again.</p>
+      {% for entry in told %}
+        {% if loop.changed(entry.day | month) %}<h2>{{ entry.day | month }}</h2>{% endif %}
+        <a class="open" style="--card: {{ CARD_COLORS[entry.card.chapter] }}"
+           href="{{ url_for('main.story', storyteller_id=storyteller.id, day=entry.day) }}">
+          <strong>{{ entry.memory.title if entry.memory else entry.card.question }}</strong>
+          <span>{{ entry.day | long_date }}</span>
+        </a>
+      {% endfor %}
+    {% else %}
+      <p class="help">Every story you tell will be kept here.</p>
+    {% endif %}
+  </main>
+  {% include "back.html" %}
+</body>
+{% endblock %}

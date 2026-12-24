@@ -1,0 +1,20 @@
+{# Rows of photos. Each photo is as wide as its shape asks for at the height of the row, so
+   nothing is cut off; only a panorama is, to fit on a phone. js/slideshow.js moves them. #}
+{% if collage %}
+<div class="collage" aria-hidden="true">
+  {% for row in collage %}
+  {% set top_row = loop.first %}
+  <div class="row">
+    {% for photo in row %}
+    {% set shape = [photo.shape, 1.9] | min %}
+    <div style="flex: {{ shape }} 0 calc({{ shape }} * var(--row))"><img src="{{ url_for('main.photo', photo_id=photo.id) }}" alt=""{{ "" if top_row and loop.index < 5 else ' loading=lazy' }}></div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+<div class="arrows">
+  <button type="button" aria-label="The photo before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></button>
+  <button type="button" aria-label="The next photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5"/></svg></button>
+</div>
+<script src="{{ url_for('static', filename='js/slideshow.js') }}" defer></script>
+{% endif %}

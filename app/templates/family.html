@@ -1,0 +1,79 @@
+{% set stylesheet = "css/family.css" %}
+{% extends "base.html" %}
+{% block title %}Family page{% endblock %}
+{% block body %}
+<body>
+  <main>
+    <h1>Family page</h1>
+    <p>Only for you, and for anyone you give this address to. Nothing on their pages leads here.</p>
+
+    <section>
+      <h2>Photos <small id="count">{{ photos | length or "" }}</small></h2>
+      <p>Pick as many as you like at once. They go by behind Gramma's and Grandpa's pages, in a different order every day, with the ones from the last week first. A photo that is already here is not added twice.</p>
+      <label class="button">Add photos<input id="add" type="file" accept="image/*" multiple></label>
+      <progress id="bar" hidden></progress>
+      <p id="progress" role="status"></p>
+      <button id="carry-on" type="button" hidden>Carry on</button>
+      <div id="photos" class="photos" data-add="{{ url_for('family.add_photo') }}">
+        {% for photo in photos %}
+        <figure data-id="{{ photo.id }}">
+          <img src="{{ url_for('main.photo', photo_id=photo.id) }}" alt="" loading="lazy" style="aspect-ratio: {{ photo.shape }}">
+          <button type="button" aria-label="Remove this photo">&times;</button>
+        </figure>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% for person in people %}
+    <section class="person"{% if writes_questions %} data-coming-up="{{ url_for('family.coming_up', storyteller_id=person.id) }}"{% endif %}>
+      <h2>{{ person.name }}</h2>
+      <p class="links">
+        <a href="{{ address_of(person) }}/{{ person.id }}">Question page</a>
+        <a href="{{ url_for('main.stories', storyteller_id=person.id) }}">Stories</a>
+        <a href="{{ url_for('family.timeline', storyteller_id=person.id) }}">Timeline</a>
+      </p>
+
+      <form action="{{ url_for('family.save', storyteller_id=person.id) }}">
+        <label class="short">Born in <small>(the year)</small>
+          <input type="number" name="born" value="{{ person.born or '' }}" min="1900" max="2000" placeholder="1938"></label>
+        <label>What you know about {{ person.name }}
+          <textarea name="about" rows="9" placeholder="Where they grew up, brothers and sisters, how they met, jobs, places they lived, the stories you've heard, the ones you've always wondered about. Names help: they get spelled right when {{ person.name }} says them.">{{ person.about }}</textarea>
+        </label>
+        <label>Never ask about <small>(one per line)</small>
+          <textarea name="leave_alone" rows="2">{{ person.leave_alone | join("\n") }}</textarea>
+        </label>
+        <div class="row">
+          <label>Email<input type="email" name="email" value="{{ person.email }}" autocomplete="off"></label>
+          {% if sends_text %}<label>Mobile<input type="tel" name="phone" value="{{ person.phone }}" placeholder="+14255550123" autocomplete="off"></label>{% endif %}
+          <label>Send at<input type="time" name="send_at" value="{{ person.send_at }}" required></label>
+          <label>Their time zone
+            <select name="timezone">
+              {% for zone, name in timezones.items() %}<option value="{{ zone }}"{{ " selected" if zone == person.timezone }}>{{ name }}</option>{% endfor %}
+              {% if person.timezone not in timezones %}<option selected>{{ person.timezone }}</option>{% endif %}
+            </select>
+          </label>
+        </div>
+        {% if not sends_email %}<p class="off">The daily email is off until GMAIL_ADDRESS and GMAIL_APP_PASSWORD are set.</p>{% endif %}
+        <button>Save</button> <span role="status"></span>
+      </form>
+
+      <h3>Today's question</h3>
+      <form action="{{ url_for('family.another', storyteller_id=person.id) }}">
+        <blockquote>{{ person.question }}</blockquote>
+        <button class="plain"{{ " hidden" if not person.can_change }}>Pick a different one</button> <span role="status"></span>
+      </form>
+      {% if sends_email %}
+      <form action="{{ url_for('family.trial', storyteller_id=person.id) }}">
+        <button class="plain">Email it to me first</button> <span role="status"></span>
+      </form>
+      {% endif %}
+
+      <h3>Coming up</h3>
+      <ol class="coming-up">{% for question in person.coming_up %}<li>{{ question }}</li>{% endfor %}</ol>
+      <p class="none">{{ "New questions are being written. They show up here in a minute or two." if writes_questions else "Azure OpenAI is not connected, so only the starter questions are asked." }}</p>
+    </section>
+    {% endfor %}
+  </main>
+  <script src="{{ url_for('static', filename='js/family.js') }}"></script>
+</body>
+{% endblock %}

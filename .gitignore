@@ -1,0 +1,29 @@
+# --- Secrets and local config ---
+.env
+*.env
+!.env.example
+
+# --- Family data: stories, recordings and photos never belong in the repo ---
+data/
+*.wav
+*.jpg
+*.jpeg
+*.heic
+
+# --- Python ---
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+
+# --- What is sent to App Service ---
+*.zip
+
+# --- Editors / assistants ---
+.claude
+.idea/
+
+# --- OS noise ---
+.DS_Store
+Thumbs.db

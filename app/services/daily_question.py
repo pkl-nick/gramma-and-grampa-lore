@@ -1,0 +1,151 @@
+"""
+The day's question, sent to each grandparent every morning.
+
+It goes out from your own Gmail, so it arrives from a name they know, and a reply comes
+straight back to you. A text through Twilio is optional and carries the same message.
+
+A thread checks once a minute whether it is anyone's time. What was sent is written in
+the day document, so a restart never sends twice.
+"""
+
+import smtplib
+import ssl
+import threading
+import time
+from datetime import date, datetime, timedelta
+from email.message import EmailMessage
+from email.utils import formataddr
+
+import httpx
+from jinja2 import Environment, PackageLoader
+
+from ..copilot.config import COPILOT_CONFIG
+from . import catch_up, days, storytellers
+
+# How late the message may still go out when the app was down at the usual time.
+LATEST_HOURS = 6
+
+# Seconds before trying again when a message could not be sent.
+TRY_AGAIN = 15 * 60
+
+_templates = Environment(loader=PackageLoader("app"), autoescape=True)
+_try_again_at = {}
+_started = False
+
+
+# ── the message ─────────────────────────────────────────────────────────────
+def link_for(storyteller: dict, record: dict) -> str:
+    return f"{storytellers.address_of(storyteller)}/{storyteller['id']}/{record['day']}"
+
+
+def compose_email(storyteller: dict, record: dict) -> EmailMessage:
+    day, question = date.fromisoformat(record["day"]), record["card"]["question"]
+    hello, link, sender = storytellers.hello(storyteller), link_for(storyteller, record), COPILOT_CONFIG["sender_name"]
+    message = EmailMessage()
+    # The date makes every subject different. Otherwise mail apps stack the days into
+    # one conversation, and they would open an old question.
+    message["Subject"] = f"{storyteller['name']}'s Storybook for {day:%A}, {day:%B} {day.day}"
+    message["From"] = formataddr((sender, COPILOT_CONFIG["gmail_address"]))
+    message["To"] = storyteller["email"]
+    message.set_content(f"{hello}\n\nHere is one I'd love to hear:\n\n{question}\n\n"
+                        f"Tap here to tell me:\n{link}\n" + (f"\nLove, {sender}\n" if sender else ""))
+    message.add_alternative(_templates.get_template("email.html").render(
+        hello=hello, card=record["card"], link=link, sender=sender), subtype="html")
+    return message
+
+
+def compose_text(storyteller: dict, record: dict) -> str:
+    return (f"{storytellers.hello(storyteller)} {record['card']['question']} "
+            f"Tap here to tell me: {link_for(storyteller, record)}")
+
+
+# ── the two ways to send it ─────────────────────────────────────────────────
+def email_configured() -> bool:
+    return bool(COPILOT_CONFIG["gmail_address"] and COPILOT_CONFIG["gmail_app_password"])
+
+
+def text_configured() -> bool:
+    return all(COPILOT_CONFIG[name] for name in ("twilio_account_sid", "twilio_auth_token", "twilio_from"))
+
+
+def send_trial(storyteller: dict) -> str:
+    """Today's email, but to yourself. It does not count as theirs. Returns the address."""
+    record = days.today_for(storyteller)
+    send_email({**storyteller, "email": COPILOT_CONFIG["gmail_address"]}, record)
+    return COPILOT_CONFIG["gmail_address"]
+
+
+def send_email(storyteller: dict, record: dict) -> None:
+    message = compose_email(storyteller, record)
+    with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as gmail:
+        gmail.starttls(context=ssl.create_default_context())
+        gmail.login(COPILOT_CONFIG["gmail_address"], COPILOT_CONFIG["gmail_app_password"])
+        gmail.send_message(message)
+
+
+def send_text(storyteller: dict, record: dict) -> None:
+    account = COPILOT_CONFIG["twilio_account_sid"]
+    response = httpx.post(
+        f"https://api.twilio.com/2010-04-01/Accounts/{account}/Messages.json",
+        auth=(account, COPILOT_CONFIG["twilio_auth_token"]), timeout=30,
+        data={"To": storyteller["phone"], "From": COPILOT_CONFIG["twilio_from"],
+              "Body": compose_text(storyteller, record)})
+    if response.is_error:
+        raise RuntimeError(f"Twilio answered {response.status_code}: {response.text[:300]}")
+
+
+# ── once a day ──────────────────────────────────────────────────────────────
+def is_due(storyteller: dict) -> bool:
+    now = storytellers.now_for(storyteller)
+    due = datetime.combine(now.date(), datetime.strptime(storyteller["send_at"], "%H:%M").time(), now.tzinfo)
+    return due <= now < due + timedelta(hours=LATEST_HOURS)
+
+
+def send_due() -> None:
+    """Send every message whose time has come. One that fails does not hold up the rest."""
+    for storyteller in storytellers.looked_after():
+        ways = {"email": (email_configured, send_email), "phone": (text_configured, send_text)}
+        ways = {way: send for way, (configured, send) in ways.items() if storyteller[way] and configured()}
+        if not ways or not is_due(storyteller):
+            continue
+        record = days.today_for(storyteller)
+        if days.story_of(record):
+            continue        # they were up early and have told it already
+        for way, send in ways.items():
+            key = storyteller["id"], way
+            if way in record.get("sent", {}) or time.monotonic() < _try_again_at.get(key, 0):
+                continue
+            try:
+                send(storyteller, record)
+            except Exception as e:  # noqa: BLE001
+                _try_again_at[key] = time.monotonic() + TRY_AGAIN
+                print(f"[daily-question] could not reach {storyteller['id']} by {way}, trying again in "
+                      f"{TRY_AGAIN // 60} minutes: {type(e).__name__}: {e}")
+                continue
+            now = storytellers.now_for(storyteller).isoformat(timespec="seconds")
+            record["sent"] = {**record.get("sent", {}), way: now}
+            days.mark(storyteller["id"], record["day"], sent=record["sent"])
+            print(f"[daily-question] sent to {storyteller['id']} by {way}")
+        catch_up.soon(storyteller["id"])    # a card was drawn, so the deck may need new ones
+
+
+def _loop() -> None:
+    while True:
+        try:
+            send_due()
+        except Exception as e:  # noqa: BLE001
+            print(f"[daily-question] {type(e).__name__}: {e}")
+        time.sleep(60)
+
+
+def start() -> None:
+    """Start the daily messages for this process. Not from a laptop: a message with a
+    localhost link would be no use to anyone."""
+    global _started
+    if _started or not (email_configured() or text_configured()):
+        return
+    if not COPILOT_CONFIG["app_base_url"].startswith("https://"):
+        print("[daily-question] off: APP_BASE_URL is not a public https address")
+        return
+    _started = True
+    threading.Thread(target=_loop, daemon=True, name="daily-question").start()

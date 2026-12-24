@@ -1,0 +1,487 @@
+/*
+  For eyes and hands of eighty and over: large type, strong contrast, big targets, one
+  thing to do on every screen.
+
+  Made for a phone. Tablets and computers get the same page in the middle of the screen, a
+  little larger, so there is only one layout to learn. Kept to what an old iPad understands.
+*/
+
+:root {
+  --ink: #161616;
+  --quiet: #474747;
+  --page: #efeeea;
+  --go: #14532d;
+  --stop: #9b1c1c;
+  --card: #1f4477;
+  --serif: ui-serif, "New York", Georgia, "Times New Roman", serif;
+}
+
+html {
+  height: 100%;
+  font-size: 18px;
+  background: var(--page);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Follow the text size they set on their iPhone or iPad. */
+@supports (-webkit-touch-callout: none) {
+  html { font: -apple-system-body; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  min-height: 100%;
+  max-width: 42rem;
+  padding: 1rem 1.1rem;
+  color: var(--ink);
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.4;
+}
+
+h1, h2, p { margin: 0; }
+a { color: inherit; }
+
+a:focus-visible, button:focus-visible, .story:focus-visible {
+  outline: 4px solid #1a5fd0;
+  outline-offset: 3px;
+}
+
+/* ── The family's photos ────────────────────────────────────────────────── */
+
+/* Rows of them, behind the page. The page lies over them like a sheet of paper, so
+   everything there is to read is on plain paper and the top row stays in view. */
+.collage {
+  position: fixed;
+  z-index: -1;
+  top: 0; right: 0; bottom: 0; left: 0;
+  padding-top: .15rem;
+  overflow: hidden;
+  touch-action: pan-y;            /* a swipe to the side is for the photos */
+}
+
+.row { display: flex; height: var(--row); }
+.row + .row { display: none; }        /* on a phone the page covers these */
+.row div { padding: .15rem; }
+
+.collage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: .7rem;
+  object-fit: cover;
+  object-position: 50% 35%;       /* where the faces are */
+}
+
+.photos {
+  --row: 25vh;
+  --top: calc(var(--row) - 1.1rem);
+  position: relative;
+  margin-top: var(--top);
+  min-height: calc(100% - var(--top));
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--page);
+  box-shadow: 0 0 1.6rem rgba(0, 0, 0, .3);
+  transition: margin-top .45s ease, min-height .45s ease;
+}
+
+/* An iPhone's own bars come and go. Count on them being there. */
+@supports (height: 1svh) {
+  .photos { --row: 27svh; }
+}
+
+/* Side by side in the corner of the photos, far from the one big button. */
+.arrows {
+  position: absolute;
+  right: 1.1rem;
+  bottom: 100%;
+  display: flex;
+  margin-bottom: .6rem;
+}
+
+.arrows[hidden] { display: none; }
+
+.arrows button {
+  width: 3rem;
+  height: 3rem;
+  margin-left: .6rem;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;         /* or tapping quickly zooms the page */
+}
+
+.arrows button:active { background: #d9d6cc; }
+
+.arrows svg {
+  display: block;
+  width: 1.8rem;
+  height: 1.8rem;
+  margin: auto;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── The question card ──────────────────────────────────────────────────── */
+
+.card {
+  position: relative;
+  padding: 1.25rem 1.4rem 1.35rem;
+  border-radius: 1.2rem;
+  background: var(--card);
+  color: #fff;
+  font-family: var(--serif);
+  font-size: 2.1rem;
+  font-size: min(2.1rem, 6.9vw);
+  font-weight: 500;
+  line-height: 1.28;
+}
+
+.long .card {
+  font-size: 1.7rem;
+  font-size: min(1.7rem, 5.4vw);
+}
+
+/* The thin frame of a card from a deck. */
+.card::after {
+  content: "";
+  position: absolute;
+  top: .55rem; right: .55rem; bottom: .55rem; left: .55rem;
+  border: 2px solid rgba(255, 255, 255, .32);
+  border-radius: .8rem;
+  pointer-events: none;
+}
+
+/* ── The menu button ────────────────────────────────────────────────────── */
+
+/* Top right on every page. */
+.menu {
+  display: table;                 /* as wide as its words */
+  margin: 0 0 .7rem auto;
+  padding: .5rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: .8rem;
+  background: #fff;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.menu svg {
+  width: 1.5rem;
+  height: 1.3rem;
+  margin-right: .45rem;
+  vertical-align: -.22rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+
+/* With photos, it lies on them, just above the page. */
+.photos .menu {
+  position: absolute;
+  top: calc(.7rem - var(--top));
+  right: 1.1rem;
+  margin: 0;
+}
+
+/* ── Today's question ───────────────────────────────────────────────────── */
+
+.today {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+/* "Good evening, Gramma." on one line, and what comes after it on the next. */
+#hello {
+  margin-bottom: .7rem;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  line-height: 1.3;
+  white-space: pre-line;
+}
+
+#hello::first-line {
+  font-size: 1.4rem;
+  font-size: min(1.55rem, 6.2vw);
+  font-weight: 600;
+}
+
+.today main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+#note {
+  padding: .9rem .3rem .1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+#note:empty { padding: 0; }
+
+/* Takes the room that is left, so the newest words are never under the button. */
+.story {
+  flex: 1 1 0;
+  min-height: 4.1rem;
+  margin: .8rem 0;
+  padding: .85rem 1.2rem;
+  overflow-y: auto;
+  border: 2px solid #8d8a82;
+  border-radius: 1.2rem;
+  background: #fff;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+
+#told p + p, #live p + p, .words p + p { margin-top: .8em; }
+#told:not(:empty) + #live p:first-child { margin-top: .8em; }
+#hint { margin: 0; font-size: 1.25rem; line-height: 1.6; }
+
+/* Words the transcription may still change are lighter, then turn to full ink. */
+#live span { color: #565656; }
+#live .final, #live .final span { color: var(--ink); }
+.fresh { animation: appear .35s ease-out; }
+@keyframes appear { from { opacity: 0; } }
+
+/* ── The one button ─────────────────────────────────────────────────────── */
+
+/* Always in view, however long the page gets. */
+.bar {
+  position: -webkit-sticky;
+  position: sticky;
+  bottom: 0;
+  padding-bottom: 1rem;
+  background: var(--page);
+}
+
+#talk {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 5.4rem;
+  padding: .6rem 1.1rem;
+  border: 0;
+  border-radius: 1.4rem;
+  background: var(--go);
+  color: #fff;
+  font: inherit;
+  font-size: 1.75rem;
+  font-size: min(1.75rem, 6.6vw);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.mic {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.9rem;
+  height: 3.9rem;
+  margin-right: 1.1rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .18);
+}
+
+.mic svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.mic rect { fill: #fff; }
+
+/* ── While they talk, and once they have ────────────────────────────────── */
+
+[data-state="asking"] #talk, [data-state="saving"] #talk { background: var(--quiet); cursor: default; }
+[data-state="listening"] #talk { background: var(--stop); }
+[data-state="listening"] .mic {
+  box-shadow: 0 0 0 0 rgba(255, 255, 255, .3);
+  box-shadow: 0 0 0 calc(var(--voice, 0) * .9rem) rgba(255, 255, 255, .3);
+  transition: box-shadow .12s linear;
+}
+
+/* There is only one thing to tap, and their words get the room. */
+[data-state="asking"] .menu, [data-state="asking"] .arrows { visibility: hidden; }
+[data-state="listening"] .menu, [data-state="saving"] .menu,
+[data-state="listening"] .arrows, [data-state="saving"] .arrows { display: none; }
+[data-state="listening"] #hello, [data-state="saving"] #hello, [data-state="saved"] #hello, [data-state="blocked"] #hello { display: none; }
+[data-state="listening"], [data-state="saving"] { --top: 0px; }
+
+/* Once they have begun, the question is a reminder and makes way for the answer. */
+[data-state="listening"] .card, [data-state="saving"] .card, [data-state="saved"] .card, [data-state="blocked"] .card {
+  padding: 1.2rem 1.4rem;
+  font-size: 1.25rem;
+}
+
+/* ── Their Storybook ────────────────────────────────────────────────────── */
+
+.reading { padding-bottom: 8.5rem; }
+
+.reading h1 {
+  font-family: var(--serif);
+  font-size: 2.2rem;
+  font-size: min(2.2rem, 8vw);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.reading h2 {
+  margin: 2rem 0 .7rem;
+  font-size: 1.3rem;
+}
+
+.reading .card {
+  margin-top: 1.2rem;
+  font-size: 1.4rem;
+  font-size: min(1.4rem, 6.4vw);
+}
+
+.help {
+  margin-top: .4rem;
+  color: var(--quiet);
+  font-size: 1.3rem;
+}
+
+.open {
+  display: block;
+  margin-bottom: 1rem;
+  padding: 1.2rem 1.4rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: #fff;
+  text-decoration: none;
+}
+
+.open strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.open span {
+  display: block;
+  margin-top: .3rem;
+  font-size: 1.2rem;
+}
+
+.open.name { margin-top: 1rem; padding: 2rem 1.6rem; }
+.open.name strong { font-size: 2.2rem; }
+
+.words {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  line-height: 1.55;
+}
+
+nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  width: 100%;
+  max-width: 42rem;
+  padding: 1rem 1.1rem;
+  transform: translateX(-50%);
+  background: var(--page);
+  border-top: 2px solid #c9c6bd;
+}
+
+.back {
+  display: block;
+  padding: 1.35rem 1rem;
+  border-radius: 1.2rem;
+  background: var(--go);
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* ── When there is little room ──────────────────────────────────────────── */
+
+/* A long question on a phone: the hello keeps to its first line. */
+@media (max-width: 699px) {
+  .long #hello { max-height: calc(1.3 * min(1.55rem, 6.2vw)); overflow: hidden; }
+}
+
+/* A small phone. */
+@media (max-width: 699px) and (max-height: 600px) {
+  .photos { --row: 25vh; }
+  .photos .menu { top: calc(.5rem - var(--top)); padding: .35rem .8rem; font-size: 1.05rem; }
+  .arrows { margin-bottom: .5rem; }
+  .arrows button { width: 2.7rem; height: 2.7rem; }
+  #hello { max-height: calc(1.3 * min(1.55rem, 6.2vw)); overflow: hidden; }
+  .today .card { padding: 1rem 1.3rem 1.1rem; font-size: 6.2vw; }
+  .today.long .card { font-size: 5.2vw; }
+}
+
+/* ── A tablet or a computer: the same page, a little larger ─────────────── */
+
+@media (min-width: 700px) and (min-height: 600px) {
+  .photos { --row: 24vh; }
+  .photos, .photos nav { width: calc(100% - 4.5rem); }
+  .row + .row { display: flex; }
+  .card { padding: 1.5rem 1.8rem 1.6rem; }
+  #hello { font-size: 1.45rem; }
+  #hello::first-line { font-size: 1.85rem; }
+  #note, #hint { font-size: 1.4rem; }
+  .story { min-height: 4.5rem; padding: 1rem 1.5rem; font-size: 1.6rem; }
+  #talk { min-height: 6.8rem; padding: .9rem 1.5rem; font-size: 1.9rem; }
+  .mic { width: 4.6rem; height: 4.6rem; margin-right: 1.4rem; }
+  .mic svg { width: 2.9rem; height: 2.9rem; }
+  [data-state="listening"] .card, [data-state="saving"] .card, [data-state="saved"] .card, [data-state="blocked"] .card {
+    padding: 1.4rem 1.7rem;
+    font-size: 1.6rem;
+  }
+}
+
+/* A tall tablet has room for bigger photos. */
+@media (min-width: 700px) and (min-height: 900px) {
+  .photos { --row: 29vh; }
+  .arrows button { width: 3.5rem; height: 3.5rem; }
+}
+
+/* A small laptop, or a tablet on its side. */
+@media (min-width: 700px) and (min-height: 600px) and (max-height: 760px) {
+  .today .card { font-size: 1.75rem; }
+}
+
+/* A phone on its side has no room to spare. */
+@media (max-height: 500px) {
+  .photos { --top: 0px; border-radius: 0; }
+  .photos.reading .menu { position: static; margin: 0 0 .7rem auto; }
+  .photos[data-state="saved"] #hello, .photos[data-state="blocked"] #hello { display: block; }     /* beside the menu */
+  .arrows { display: none; }
+  .today .card { padding: 1rem 1.3rem; font-size: 1.4rem; }
+  #talk { min-height: 4.4rem; padding: .5rem 1rem; font-size: 1.5rem; }
+  .mic { width: 3rem; height: 3rem; }
+  .mic svg { width: 2rem; height: 2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fresh { animation: none; }
+  .photos, [data-state="listening"] .mic { transition: none; }
+}

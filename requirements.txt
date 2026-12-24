@@ -1,0 +1,13 @@
+# Versions match startups-data-agent where both apps use the package.
+# openai is the exception: live transcription sessions connect without a `model`
+# in the URL, which 1.109.1 does not allow. client.responses is unchanged.
+openai==2.53.0
+flask==3.0.3
+azure-identity==1.19.0
+azure-storage-blob==12.26.0
+httpx>=0.27.0              # texts through Twilio; openai brings it as well
+python-dotenv==1.1.0
+a2wsgi>=1.10.0             # WSGI->ASGI bridge: the Flask app runs under uvicorn
+starlette>=0.40.0          # the live audio WebSocket (app/main/listen.py)
+uvicorn[standard]>=0.30.0  # brings `websockets`, which the openai realtime client also needs
+tzdata>=2025.1             # zoneinfo has no timezone database of its own on Windows

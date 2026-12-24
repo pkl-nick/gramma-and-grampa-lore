@@ -1,0 +1,27 @@
+{% set stylesheet = "css/family.css" %}
+{% extends "base.html" %}
+{% block title %}{{ person.name }}'s timeline{% endblock %}
+{% block body %}
+<body>
+  <main>
+    <p><a href="{{ url_for('family.page') }}">Family page</a></p>
+    <h1>{{ person.name }}'s timeline</h1>
+    <p>Every story adds to this, and new questions go after what is missing.
+      {% if not person.born %}Add the year they were born on the family page to see the gaps.{% endif %}</p>
+    {% for part in timeline %}
+    <section class="years">
+      <h2>{{ part.years }}</h2>
+      {% for moment in part.moments %}
+      <p class="{{ moment.kind }}">
+        <a href="{{ url_for('main.story', storyteller_id=person.id, day=moment.day) }}">{{ moment.what }}</a>
+        <small>{{ moment.when or moment.year or "" }}</small>
+        {% if moment.kind != "event" %}<b>{{ {"experience": "Changed things", "thought": "New way of seeing", "lesson": "Lesson"}[moment.kind] }}</b>{% endif %}
+      </p>
+      {% else %}
+      <p class="gap">Nothing yet</p>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </main>
+</body>
+{% endblock %}

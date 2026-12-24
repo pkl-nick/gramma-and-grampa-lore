@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ storyteller.name }}'s Storybook{% endblock %}
+{% block body %}
+<body class="today{{ ' photos' if collage }}{{ ' long' if record.card.question | length > 110 }}" style="--card: {{ CARD_COLORS[record.card.chapter] }}"
+      data-state="{{ 'saved' if story else 'ready' }}" data-name="{{ storyteller.name }}" data-day="{{ record.day }}"
+      data-listen="{{ url_for('main.today', storyteller_id=storyteller.id) }}/listen"
+      data-microphone="{{ url_for('static', filename='js/microphone.js') }}">
+  {% include "collage.html" %}
+  <a class="menu" href="{{ url_for('main.stories', storyteller_id=storyteller.id) }}">
+    <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 4h24M2 12h24M2 20h24"/></svg>
+    My Storybook
+  </a>
+  <main>
+    <p id="hello">{{ hello | replace(". ", ".\n", 1) }}</p>
+    <h1 class="card">{{ record.card.question }}</h1>
+    <p id="note" role="status"></p>
+    <div id="story" class="story" tabindex="0" aria-label="Your story">
+      <p id="hint" class="help" {{ "hidden" if story }}>Your words will appear here.</p>
+      <div id="told">{% for paragraph in story | paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+      <div id="live"></div>
+    </div>
+    <div class="bar">
+      <button id="talk" type="button">
+        <span class="mic"><svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="8.5" y="2" width="7" height="12.5" rx="3.5"/>
+          <path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8 22h8"/></svg></span>
+        <span id="label">Tap here and start talking</span>
+      </button>
+    </div>
+  </main>
+  <script src="{{ url_for('static', filename='js/today.js') }}"></script>
+</body>
+{% endblock %}

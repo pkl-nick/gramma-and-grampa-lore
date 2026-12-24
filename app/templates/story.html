@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ memory.title if memory else entry.day | long_date }}{% endblock %}
+{% block body %}
+<body class="reading{{ ' photos' if collage }}" style="--card: {{ CARD_COLORS[entry.card.chapter] }}">
+  {% include "collage.html" %}
+  <a class="menu" href="{{ url_for('main.stories', storyteller_id=storyteller.id) }}">
+    <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 4h24M2 12h24M2 20h24"/></svg>
+    My Storybook
+  </a>
+  <main>
+    <h1>{{ memory.title if memory else "Your story" }}</h1>
+    <p class="help">{{ entry.day | long_date }}</p>
+    <p class="card">{{ entry.card.question }}</p>
+    {% if memory %}
+      <h2>In short</h2>
+      <p class="words">{{ memory.summary }}</p>
+    {% elif summary_is_coming %}
+      <h2>In short</h2>
+      <p class="help">A short version of your story will be here in a few minutes.</p>
+    {% endif %}
+    <h2>In your own words</h2>
+    <div class="words">{% for paragraph in story | paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+  </main>
+  {% include "back.html" %}
+</body>
+{% endblock %}

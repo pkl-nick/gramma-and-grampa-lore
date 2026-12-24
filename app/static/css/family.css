@@ -1,0 +1,129 @@
+/* The family page and the timeline: plain and quick, on a phone or a laptop. */
+
+:root {
+  --ink: #1b1b1a;
+  --quiet: #5f5d57;
+  --line: #d9d6cd;
+  --page: #f5f4f0;
+  --accent: #14532d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--page);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.1rem 5rem; }
+h1 { margin: 0 0 .3rem; font-size: 1.9rem; line-height: 1.2; }
+h2 { margin: 0 0 .3rem; font-size: 1.35rem; }
+h3 { margin: 2rem 0 .5rem; font-size: 1rem; }
+p { margin: 0 0 1rem; }
+a { color: var(--accent); }
+small { color: var(--quiet); font-weight: 400; }
+
+section {
+  margin-top: 1.5rem;
+  padding: 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.links a { margin-right: 1.2rem; }
+
+/* ── Forms ──────────────────────────────────────────────────────────────── */
+
+label { display: block; margin-bottom: 1.1rem; font-weight: 600; }
+
+input, textarea, select {
+  display: block;
+  width: 100%;
+  margin-top: .3rem;
+  padding: .6rem .7rem;
+  border: 1px solid #a9a69c;
+  border-radius: .6rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+textarea { resize: vertical; }
+.short { max-width: 11rem; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); column-gap: 1rem; }
+
+button, .button {
+  display: inline-block;
+  padding: .65rem 1.2rem;
+  border: 1px solid var(--accent);
+  border-radius: .6rem;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.plain { background: #fff; color: var(--accent); }
+button:disabled { opacity: .55; cursor: default; }
+button[hidden] { display: none; }
+[role=status] { margin-left: .6rem; color: var(--quiet); }
+.off { color: #8a3b12; }
+
+:focus-visible { outline: 3px solid #1a5fd0; outline-offset: 2px; }
+
+/* ── Photos ─────────────────────────────────────────────────────────────── */
+
+label.button { position: relative; margin: 0; }
+label.button:has(:disabled) { opacity: .55; cursor: default; }
+label.button:focus-within { outline: 3px solid #1a5fd0; outline-offset: 2px; }
+#add { position: absolute; bottom: 0; left: 0; width: 1px; height: 1px; padding: 0; opacity: 0; }
+
+#bar { display: block; width: 100%; height: .8rem; margin-top: 1rem; accent-color: var(--accent); }
+#bar[hidden] { display: none; }
+#progress { margin: .7rem 0 0; }
+#progress:empty { display: none; }
+#carry-on { margin-top: .7rem; }
+
+/* One row to swipe through, so a big collection does not push your notes down the page. */
+.photos { display: flex; gap: .5rem; overflow-x: auto; }
+.photos:not(:empty) { margin: 1.2rem 0 0; padding-bottom: .6rem; }
+.photos figure { flex: none; position: relative; margin: 0; }
+.photos img { display: block; height: 7rem; border-radius: .5rem; background: var(--line); }
+
+.photos button {
+  position: absolute;
+  top: .3rem;
+  right: .3rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .62);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+/* ── Questions ──────────────────────────────────────────────────────────── */
+
+blockquote { margin: 0 0 .9rem; font-family: Georgia, serif; font-size: 1.25rem; line-height: 1.4; }
+form + form { margin-top: .7rem; }
+.coming-up { margin: 0; padding-left: 1.3rem; font-family: Georgia, serif; }
+.coming-up li { margin-bottom: .4rem; }
+.coming-up:not(:empty) + .none { display: none; }
+.none { margin: 0; color: var(--quiet); }
+
+/* ── Timeline ───────────────────────────────────────────────────────────── */
+
+.years { margin-top: .8rem; padding: 1rem 1.4rem; }
+.years h2 { font-size: 1.05rem; }
+.years p { margin: .5rem 0 0; }
+.years p:not(.event):not(.gap) { padding-left: .8rem; border-left: 4px solid var(--accent); }
+.years b { display: block; color: var(--accent); font-size: .85rem; }
+.years a { color: inherit; text-decoration-color: #b9b6ac; text-underline-offset: .2em; }
+.gap { color: var(--quiet); }
