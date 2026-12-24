@@ -16,7 +16,7 @@
       <p class="words">{{ memory.summary }}</p>
     {% elif summary_is_coming %}
       <h2>In short</h2>
-      <p class="help">A short version of your story will be here in a few minutes.</p>
+      <p class="help">A short version of your story will be here in a few minutes!</p>
     {% endif %}
     <h2>In your own words</h2>
     <div id="words" class="words">{% for paragraph in story | paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>

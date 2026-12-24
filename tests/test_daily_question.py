@@ -69,7 +69,7 @@ def test_the_email_has_the_question_and_the_way_in(gmail, clock):
     plain, html = (part.get_content() for part in message.iter_parts())
     for body in (plain, html.replace("&#39;", "'")):
         assert question in body and "https://stories.test/gramma/2026-12-23" in body and "Love, Nick" in body
-        assert "Good morning, Gramma." in body
+        assert "Good morning, Gramma!" in body
 
 
 def test_with_an_app_for_each_of_them_every_app_keeps_to_its_own_person(gmail, clock, monkeypatch):
@@ -156,7 +156,7 @@ def test_the_text_carries_the_same_message(gmail, clock, monkeypatch):
     [(url, text)] = texts
     assert url == "https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json"
     assert text["To"] == "+15550002" and text["From"] == "+15550001"
-    assert text["Body"].startswith("Good morning, Gramma. ")
+    assert text["Body"].startswith("Good morning, Gramma! ")
     assert text["Body"].endswith("https://stories.test/gramma/2026-12-23")
     assert not gmail.sent
 

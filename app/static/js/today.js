@@ -39,7 +39,7 @@
   // ── What the screen says ─────────────────────────────────────────────────
 
   var LABELS = {
-    ready: "Tap here and start talking",
+    ready: "Tap here and start talking!",
     editing: "One moment…",
     asking: "One moment…",
     listening: "I'm listening. Tap here when you're done.",
@@ -47,11 +47,11 @@
     saved: "Tap here to add more",
     blocked: "Tap here to try again"
   };
-  var THANK_YOU = "Thank you, " + page.dataset.name + ". It's in your Storybook. See you tomorrow.";
-  var CHANGED = "Your changes are in your Storybook.";
-  var UNDONE = { recording: "I took out the last part you told me.", edit: "I took out your changes to the words." };
-  var LISTENING = "Take your time. I'm all ears.";
-  var CATCHING_UP = "Keep going. I can still hear you, and your words will catch up.";
+  var THANK_YOU = "Thank you, " + page.dataset.name + "! It's in your Storybook. See you tomorrow!";
+  var CHANGED = "Got it! Your changes are in your Storybook.";
+  var UNDONE = { recording: "No problem! I took out the last part.", edit: "No problem! The words are back the way they were." };
+  var LISTENING = "Take your time, I'm all ears!";
+  var CATCHING_UP = "Keep going! I can still hear you, and your words will catch up.";
   var TOO_QUIET = "I can't hear you yet. Try moving a little closer.";
   // For a pause in the middle of a story, one after the other.
   var NUDGES = ["Take your time. What happened next?", "Who else was there?", "What did it look like?",
@@ -134,7 +134,7 @@
     recording = null;
     fixNext = false;
     if (heard) tellAgain(now, THANK_YOU);
-    else tellAgain(now, "I didn't hear anything that time. Try again, a little closer.");
+    else tellAgain(now, "I didn't hear anything that time. Try again, a little closer!");
     if (fixing && now.story) {
       if (now.unfinished) say("Some of your words are still on their way. You can fix them in a few minutes.");
       else fix();
@@ -165,7 +165,7 @@
     window.changeStory(back ? page.dataset.putBack : page.dataset.undo).then(function (now) {
       button.disabled = false;
       canPutBack = !back;
-      tellAgain(now, back ? "It's back in your story." : UNDONE[what]);
+      tellAgain(now, back ? "It's back in your story!" : UNDONE[what]);
     }, function (error) {
       console.error(error);
       button.disabled = false;

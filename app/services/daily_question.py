@@ -47,8 +47,8 @@ def compose_email(storyteller: dict, record: dict) -> EmailMessage:
     message["Subject"] = f"{storyteller['name']}'s Storybook for {day:%A}, {day:%B} {day.day}"
     message["From"] = formataddr((sender, COPILOT_CONFIG["gmail_address"]))
     message["To"] = storyteller["email"]
-    message.set_content(f"{hello}\n\nHere is one I'd love to hear:\n\n{question}\n\n"
-                        f"Tap here to tell me:\n{link}\n" + (f"\nLove, {sender}\n" if sender else ""))
+    message.set_content(f"{hello}\n\nHere's one I'd love to hear!\n\n{question}\n\n"
+                        f"Tap here to tell me!\n{link}\n" + (f"\nLove, {sender}\n" if sender else ""))
     message.add_alternative(_templates.get_template("email.html").render(
         hello=hello, card=record["card"], link=link, sender=sender), subtype="html")
     return message
@@ -56,7 +56,7 @@ def compose_email(storyteller: dict, record: dict) -> EmailMessage:
 
 def compose_text(storyteller: dict, record: dict) -> str:
     return (f"{storytellers.hello(storyteller)} {record['card']['question']} "
-            f"Tap here to tell me: {link_for(storyteller, record)}")
+            f"Tap here to tell me! {link_for(storyteller, record)}")
 
 
 # ── the two ways to send it ─────────────────────────────────────────────────

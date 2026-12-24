@@ -26,13 +26,13 @@ def read(client, address, status=200):
 def test_today_shows_the_question_and_the_button(client, gramma, clock, no_catch_up):
     page = read(client, "/gramma")
     assert days.today_for(gramma)["card"]["question"] in page
-    assert 'data-state="ready"' in page and "Tap here and start talking" in page and "Good morning, Gramma." in page
+    assert 'data-state="ready"' in page and "Tap here and start talking" in page and "Good morning, Gramma!" in page
     assert no_catch_up == ["gramma"]
 
 
 @pytest.mark.parametrize("moment, hello", [
     ("2026-12-01 04:00", "Good morning, Gramma"), ("2026-12-02 11:59", "Good morning, Gramma"),
-    ("2026-12-01 12:00", "Hello, Gramma.\nHow's your afternoon?"), ("2026-12-03 17:59", "Good afternoon, Gramma"),
+    ("2026-12-01 12:00", "Hello, Gramma!\nHow's your afternoon?"), ("2026-12-03 17:59", "Good afternoon, Gramma"),
     ("2026-12-03 18:00", "Good evening, Gramma"), ("2026-12-02 02:00", "Good evening, Gramma")])
 def test_the_page_opens_with_a_hello_for_the_time_of_day(client, gramma, clock, moment, hello):
     clock(moment)
@@ -105,13 +105,13 @@ def test_an_old_story_without_a_summary_does_not_promise_one(client, tell, clock
 
 def test_no_stories_yet(client, gramma):
     page = read(client, "/gramma/stories")
-    assert "Gramma's Storybook</h1>" in page and "Every story you tell will be kept here." in page
+    assert "Gramma's Storybook</h1>" in page and "Every story you tell will be kept here!" in page
 
 
 def test_a_new_app_starts_out_with_gramma_and_grandpa(client, clock):
     page = read(client, "/")
     assert 'href="/gramma"' in page and 'href="/grandpa"' in page
-    assert "Hello, Gramma and Grandpa." in page and "Good morning, Grandpa." in read(client, "/grandpa")
+    assert "Hello, Gramma and Grandpa!" in page and "Good morning, Grandpa!" in read(client, "/grandpa")
 
 
 def test_at_an_address_of_their_own_there_is_nothing_to_choose(client, clock, monkeypatch):
@@ -119,7 +119,7 @@ def test_at_an_address_of_their_own_there_is_nothing_to_choose(client, clock, mo
     for host, name in (("gramma.test", "Gramma"), ("Grandpa.test", "Grandpa")):
         for address in ("/", "/a-wrong-turn"):
             page = client.get(address, base_url=f"https://{host}").get_data(as_text=True)
-            assert f"Good morning, {name}." in page and f'data-listen="/{name.lower()}/listen"' in page
+            assert f"Good morning, {name}!" in page and f'data-listen="/{name.lower()}/listen"' in page
     assert "Tap your name." in client.get("/", base_url="https://stories.test").get_data(as_text=True)
 
 

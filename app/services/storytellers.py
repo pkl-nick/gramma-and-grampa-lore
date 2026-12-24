@@ -27,9 +27,9 @@ DEFAULTS = {
 
 # How the page and the email say hello: a few for each part of the day.
 HELLOS = {
-    "morning": ["Good morning, {}.", "Good morning, {}. Did you sleep well?", "Good morning, {}. How are you today?"],
-    "afternoon": ["Good afternoon, {}.", "Hello, {}. How's your afternoon?", "Good afternoon, {}. How are you today?"],
-    "evening": ["Good evening, {}.", "Hello, {}. How was your day?", "Good evening, {}. I hope it was a good day."],
+    "morning": ["Good morning, {}!", "Good morning, {}! Did you sleep well?", "Good morning, {}! How are you today?"],
+    "afternoon": ["Good afternoon, {}!", "Hello, {}! How's your afternoon?", "Good afternoon, {}! How are you today?"],
+    "evening": ["Good evening, {}!", "Hello, {}! How was your day?", "Good evening, {}! I hope it was a good day!"],
 }
 
 _locks = {}
