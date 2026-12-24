@@ -5,7 +5,7 @@ The browser says which recording this is, then sends 16-bit mono 24 kHz audio as
 messages, and "done" when they tap the button. We answer with:
     ready  how much of the recording we already have
     words  the passages from the first one that changed
-    saved  the whole story of the day; the browser may let go of the audio
+    saved  the whole story of the day (days.told_so_far); the browser may let go of the audio
 """
 
 import asyncio
@@ -66,6 +66,6 @@ async def _tell(websocket: WebSocket, recording: recordings.Recording) -> None:
     await _say_saved(websocket, recording.story)
 
 
-async def _say_saved(websocket: WebSocket, story: str) -> None:
-    await websocket.send_json({"type": "saved", "story": story})
+async def _say_saved(websocket: WebSocket, story: dict) -> None:
+    await websocket.send_json({"type": "saved", **story})
     await websocket.close()

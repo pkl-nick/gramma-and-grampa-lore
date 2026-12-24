@@ -2,9 +2,10 @@
 
 from datetime import date
 
-from flask import Blueprint, Response, abort, render_template, request
+from flask import Blueprint, Response, abort, jsonify, render_template, request, url_for
 
-from ..services import catch_up, days, photos, storytellers
+from ..services import catch_up, chat, days, knowledge, photos, storytellers
+from ..shared_utils.azure_clients import aoai_configured
 
 main = Blueprint("main", __name__)
 
@@ -28,6 +29,12 @@ def paragraphs(story: str) -> list:
 
 def _storyteller(storyteller_id: str) -> dict:
     return storytellers.get(storyteller_id.lower()) or abort(404)
+
+
+def _told(record: dict) -> dict:
+    """The story for the page to show, and what its script has to know to change it."""
+    told = days.told_so_far(record)
+    return {"story": told.pop("story"), "told": told}
 
 
 def _page(template: str, storyteller: dict, **shown) -> str:
@@ -64,7 +71,7 @@ def today(storyteller_id, day=""):
     storyteller = _storyteller(storyteller_id)
     record = days.question_for(storyteller, day)
     catch_up.soon(storyteller["id"])
-    return _page("today.html", storyteller, record=record, story=days.story_of(record),
+    return _page("today.html", storyteller, record=record, **_told(record),
                  hello=storytellers.hello(storyteller))
 
 
@@ -80,5 +87,67 @@ def story(storyteller_id, day):
     entry = next((d for d in days.told_stories(storyteller["id"]) if d["day"] == day), None) or abort(404)
     return _page(
         "story.html", storyteller, entry=entry, memory=entry["memory"],
-        story=days.story_of(days.get_day(storyteller["id"], day)),
+        **_told(days.get_day(storyteller["id"], day)),
         summary_is_coming=day == storytellers.day_for(storyteller))
+
+
+# ── second thoughts ─────────────────────────────────────────────────────────
+def _changed(storyteller_id: str, day: str, change, *args):
+    """Change the story of a day, and have it read again once they are done with it."""
+    storyteller = _storyteller(storyteller_id)
+    if not any(entry["day"] == day for entry in knowledge.load(storyteller["id"])):
+        abort(404)
+    record = change(storyteller["id"], day, *args)
+    catch_up.soon(storyteller["id"], after=catch_up.AFTER_A_STORY)
+    return jsonify(days.told_so_far(record))
+
+
+@main.route("/<storyteller_id>/<day>/words", methods=["POST"])
+def words(storyteller_id, day):
+    sent = request.get_json(silent=True)
+    if not isinstance(sent, dict) or not isinstance(sent.get("text"), str) or not isinstance(sent.get("parts"), list):
+        abort(400)
+    return _changed(storyteller_id, day, days.edit_story, sent["text"], sent["parts"])
+
+
+@main.route("/<storyteller_id>/<day>/undo", methods=["POST"])
+def undo(storyteller_id, day):
+    return _changed(storyteller_id, day, days.undo)
+
+
+@main.route("/<storyteller_id>/<day>/put-back", methods=["POST"])
+def put_back(storyteller_id, day):
+    return _changed(storyteller_id, day, days.put_back)
+
+
+# ── the family's chat ───────────────────────────────────────────────────────
+@main.route("/chat")
+@main.route("/chat/<storyteller_id>")
+def ask(storyteller_id=""):
+    """Opens on the one whose address this is. The other one can be asked from there too."""
+    people = storytellers.everyone()
+    asked = _storyteller(storyteller_id) if storyteller_id else storytellers.at(request.host) or people[0]
+    return render_template("chat.html", asked=asked, people=people, addresses=[
+        {"id": p["id"], "name": p["name"], "address": url_for("main.answer", storyteller_id=p["id"])} for p in
+        sorted(people, key=lambda p: p["id"] != asked["id"])])
+
+
+@main.route("/chat/<storyteller_id>", methods=["POST"])
+def answer(storyteller_id):
+    storyteller, sent = _storyteller(storyteller_id), request.get_json(silent=True)
+    try:
+        said = chat.conversation(storyteller, sent.get("messages") if isinstance(sent, dict) else None)
+    except ValueError:
+        abort(400)
+    if not aoai_configured():
+        return jsonify(error="The chat is not connected to Azure OpenAI yet."), 503
+    try:
+        found = chat.answer(storyteller, said)
+    except Exception as e:  # noqa: BLE001 - whoever is waiting needs an answer, and the log the reason
+        print(f"[chat] {type(e).__name__}: {e}")
+        if getattr(e, "status_code", None) == 400:
+            return jsonify(error="I can't answer that one. Try asking it another way."), 422
+        return jsonify(error="I couldn't get to the stories just now. Please try again in a minute."), 503
+    return jsonify(answer=found["answer"], stories=[
+        {"title": s["title"], "day": long_date(s["day"]),
+         "address": url_for("main.story", storyteller_id=storyteller["id"], day=s["day"])} for s in found["stories"]])

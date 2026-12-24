@@ -1,23 +1,18 @@
 """
-The family's page: photos, what you know about each grandparent, the daily email, and the
-timeline their stories are filling in. When Gramma and Grandpa each have an app, it is the
+The admin page, at /admin: photos, what you know about each grandparent, the daily email, and
+the timeline their stories are filling in. When Gramma and Grandpa each have an app, it is the
 same page on both.
 
-Its address is the only lock on it: /family/<FAMILY_PAGE_KEY>. So nothing the grandparents
-see may lead here or mention the key, and no link from here may give it away.
+It is open to anyone, on purpose: the family wanted no password and no secret in the address.
+Nothing the grandparents see leads here, only so that they do not end up in it by accident.
 """
-
-import hmac
 
 from flask import Blueprint, abort, jsonify, render_template, request, url_for
 
-from ..copilot.config import COPILOT_CONFIG
 from ..services import catch_up, daily_question, days, knowledge, photos, questions, storytellers
 from ..shared_utils.azure_clients import aoai_configured
 
-family = Blueprint("family", __name__, url_prefix="/family/<key>")
-
-SHORTEST_KEY = 20       # anything shorter could be guessed
+family = Blueprint("family", __name__, url_prefix="/admin")
 
 TIMEZONES = {
     "America/St_Johns": "Newfoundland", "America/Halifax": "Atlantic", "America/New_York": "Eastern",
@@ -26,26 +21,9 @@ TIMEZONES = {
 }
 
 
-# ── the private address ─────────────────────────────────────────────────────
-def is_on() -> bool:
-    return len(COPILOT_CONFIG["family_page_key"]) >= SHORTEST_KEY
-
-
-@family.url_value_preprocessor
-def _check_key(_endpoint, values):
-    """A wrong key ends up where any other wrong address does."""
-    if not hmac.compare_digest(values.pop("key").encode(), COPILOT_CONFIG["family_page_key"].encode()) or not is_on():
-        abort(404)
-
-
-@family.url_defaults
-def _add_key(_endpoint, values):
-    values["key"] = COPILOT_CONFIG["family_page_key"]
-
-
 @family.after_request
-def _give_nothing_away(response):
-    response.headers.update({"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
+def _always_fresh(response):
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 

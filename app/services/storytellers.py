@@ -1,7 +1,7 @@
 """
 The grandparents this app is for.
 
-One small JSON document, changed on the family page (app/main/family.py). A storyteller's
+One small JSON document, changed on the admin page (app/main/family.py). A storyteller's
 id is also their address: Gramma's page is /gramma.
 """
 

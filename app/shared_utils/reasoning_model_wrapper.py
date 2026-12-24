@@ -36,6 +36,10 @@ class ModelSource(Enum):
     STORY_SELECTION = "story_selection"
     # Write the cards for the coming days.
     QUESTION_DRAFTING = "question_drafting"
+    # When the family asks something: find the stories it is about, once there are too
+    # many to read them all, and answer from them.
+    CHAT_STORY_SELECTION = "chat_story_selection"
+    FAMILY_CHAT = "family_chat"
 
 
 # ============================================================
@@ -82,6 +86,10 @@ SOURCE_CONFIGS: Dict[ModelSource, ModelConfig] = {
     # The question is the product. It runs about once a day per person, in the
     # background, so neither the price nor the wait of high effort matters.
     ModelSource.QUESTION_DRAFTING: ModelConfig(GPT_62_SOL_MODEL, 32000, "high"),
+    # Somebody is waiting for these two. Missing the right story means a wrong answer, so
+    # the picking is not left to the cheapest model either.
+    ModelSource.CHAT_STORY_SELECTION: ModelConfig(GPT_61_TERRA_MODEL, 8000, "low"),
+    ModelSource.FAMILY_CHAT: ModelConfig(GPT_61_TERRA_MODEL, 16000, "medium"),
 }
 
 
@@ -193,3 +201,29 @@ def question_drafting_call(client, system_prompt: str, user_message: str,
     result, cost = model_call(client, ModelSource.QUESTION_DRAFTING, _system_and_user(system_prompt, user_message),
                               function_schema=function_schema, function_name=function_schema["name"])
     return [card for card in result.get("cards") or [] if isinstance(card, dict)], cost
+
+
+# Tries for a call somebody is waiting for.
+CHAT_TRIES = 2
+
+
+def chat_selection_call(client, system_prompt: str, user_message: str, function_schema: Dict) -> List[str]:
+    """Choose the stories a question from the family is about. Returns their ids."""
+    result, _cost = model_call(client, ModelSource.CHAT_STORY_SELECTION, _system_and_user(system_prompt, user_message),
+                               function_schema=function_schema, function_name=function_schema["name"],
+                               max_retries=CHAT_TRIES)
+    return [story for story in result.get("stories") or [] if isinstance(story, str)]
+
+
+def family_chat_call(client, system_prompt: str, material: str, conversation: List[Dict],
+                     function_schema: Dict) -> Tuple[str, List[str]]:
+    """Answer the last message of the conversation. Returns (answer, ids of the stories used).
+    The stories come before the conversation, so the next turn finds them in the cache."""
+    result, _cost = model_call(client, ModelSource.FAMILY_CHAT,
+                               _system_and_user(system_prompt, material) + conversation,
+                               function_schema=function_schema, function_name=function_schema["name"],
+                               max_retries=CHAT_TRIES)
+    answer = str(result.get("answer") or "").strip()
+    if not answer:
+        raise ValueError("The answer is empty")
+    return answer, [story for story in result.get("stories") or [] if isinstance(story, str)]

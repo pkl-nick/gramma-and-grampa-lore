@@ -1,0 +1,87 @@
+/* The family's chat: compact and quick, for a phone or a laptop. */
+
+:root {
+  --ink: #1b1b1a;
+  --quiet: #5f5d57;
+  --line: #d9d6cd;
+  --page: #f5f4f0;
+  --accent: #14532d;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  max-width: 46rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 0 1rem;
+  color: var(--ink);
+  background: var(--page);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+header { padding: 1.2rem 0 .8rem; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.35rem; line-height: 1.3; }
+p { margin: 0; }
+header p { color: var(--quiet); font-size: .95rem; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #1a5fd0; outline-offset: 2px; }
+
+#talked { flex: 1; padding: 1rem 0; }
+
+.starters button, .said button, .whom label {
+  display: inline-block;
+  padding: .3rem .8rem;
+  border: 1px solid #a9a69c;
+  border-radius: 2rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+.starters button { margin: 0 .4rem .5rem 0; }
+
+.said { max-width: 88%; margin-bottom: .9rem; padding: .7rem .95rem; border-radius: 1rem; overflow-wrap: anywhere; }
+.said p { white-space: pre-line; }
+.said p + p { margin-top: .6em; }
+.said h2 { margin: 0 0 .25rem; color: var(--accent); font-size: .85rem; }
+.user { width: fit-content; margin-left: auto; background: var(--accent); color: #fff; }
+.assistant { border: 1px solid var(--line); background: #fff; }
+.waiting p { color: var(--quiet); }
+.said a { display: block; margin-top: .4rem; color: var(--accent); font-size: .9rem; }
+.said a span { color: var(--quiet); }
+.said button { margin-top: .7rem; font-size: .9rem; }
+
+/* Both takes side by side where there is room for it. */
+.takes { display: grid; gap: .9rem; margin-bottom: .9rem; }
+.takes .said { max-width: none; margin: 0; }
+@media (min-width: 640px) { .takes.two { grid-template-columns: 1fr 1fr; align-items: start; } }
+
+form { position: sticky; bottom: 0; padding: .7rem 0 1rem; border-top: 1px solid var(--line); background: var(--page); }
+.whom { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; padding: 0; border: 0; font-size: .95rem; }
+.whom input { position: absolute; opacity: 0; }
+.whom label { cursor: pointer; }
+.whom label:focus-within { outline: 3px solid #1a5fd0; outline-offset: 2px; }
+.whom label.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.ask { display: flex; align-items: flex-end; gap: .5rem; }
+
+textarea {
+  flex: 1;
+  min-width: 0;
+  height: 2.9rem;
+  max-height: 10rem;
+  padding: .65rem .8rem;
+  border: 1px solid #a9a69c;
+  border-radius: .8rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  scrollbar-width: none;
+}
+
+.ask button { height: 2.9rem; padding: 0 1.2rem; border: 0; border-radius: .8rem; background: var(--accent); color: #fff; font-weight: 600; }
+.ask button:disabled { background: var(--quiet); cursor: default; }

@@ -4,10 +4,10 @@
 {% block body %}
 <body>
   <main>
-    <p><a href="{{ url_for('family.page') }}">Family page</a></p>
+    <p><a href="{{ url_for('family.page') }}">Admin page</a></p>
     <h1>{{ person.name }}'s timeline</h1>
     <p>Every story adds to this, and new questions go after what is missing.
-      {% if not person.born %}Add the year they were born on the family page to see the gaps.{% endif %}</p>
+      {% if not person.born %}Add the year they were born on the admin page to see the gaps.{% endif %}</p>
     {% for part in timeline %}
     <section class="years">
       <h2>{{ part.years }}</h2>

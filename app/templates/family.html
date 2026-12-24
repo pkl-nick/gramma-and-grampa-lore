@@ -1,11 +1,11 @@
 {% set stylesheet = "css/family.css" %}
 {% extends "base.html" %}
-{% block title %}Family page{% endblock %}
+{% block title %}Admin{% endblock %}
 {% block body %}
 <body>
   <main>
-    <h1>Family page</h1>
-    <p>Only for you, and for anyone you give this address to. Nothing on their pages leads here.</p>
+    <h1>Admin</h1>
+    <p>For the family: the photos, what you know, and the daily email. It is the same page on both of their sites. Nothing on their pages leads here.</p>
 
     <section>
       <h2>Photos <small id="count">{{ photos | length or "" }}</small></h2>
@@ -22,6 +22,12 @@
         </figure>
         {% endfor %}
       </div>
+    </section>
+
+    <section>
+      <h2>Chat with their stories</h2>
+      <p>Anyone in the family can ask what they have told so far, at <code>/chat</code> after either address.</p>
+      <p class="links">{% for person in people %}<a href="{{ address_of(person) }}/chat/{{ person.id }}">Ask {{ person.name }}</a>{% endfor %}</p>
     </section>
 
     {% for person in people %}

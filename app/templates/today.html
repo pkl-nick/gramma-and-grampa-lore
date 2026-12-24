@@ -3,6 +3,8 @@
 {% block body %}
 <body class="today{{ ' photos' if collage }}{{ ' long' if record.card.question | length > 110 }}" style="--card: {{ CARD_COLORS[record.card.chapter] }}"
       data-state="{{ 'saved' if story else 'ready' }}" data-name="{{ storyteller.name }}" data-day="{{ record.day }}"
+      data-told='{{ told | tojson }}' data-undo="{{ url_for('main.undo', storyteller_id=storyteller.id, day=record.day) }}"
+      data-put-back="{{ url_for('main.put_back', storyteller_id=storyteller.id, day=record.day) }}"
       data-listen="{{ url_for('main.today', storyteller_id=storyteller.id) }}/listen"
       data-microphone="{{ url_for('static', filename='js/microphone.js') }}">
   {% include "collage.html" %}
@@ -26,8 +28,13 @@
           <path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8 22h8"/></svg></span>
         <span id="label">Tap here and start talking</span>
       </button>
+      <div class="tools">
+        <button id="undo" type="button" hidden></button>
+        <button id="fix" type="button" hidden></button>
+      </div>
     </div>
   </main>
+  {% with day = record.day %}{% include "editor.html" %}{% endwith %}
   <script src="{{ url_for('static', filename='js/today.js') }}"></script>
 </body>
 {% endblock %}

@@ -156,6 +156,14 @@ def test_adding_to_the_story_starts_a_new_paragraph(app):
     assert Browser(app, "rec-2").connect().talk(say(2)).finish() == "W1.\n\nW2."
 
 
+def test_the_page_is_told_what_can_be_taken_back(app):
+    browser = Browser(app, "rec-1").connect().talk(say(1))
+    browser.socket.send("done")
+    while (message := browser._next())["type"] != "saved":
+        pass
+    assert message == {"type": "saved", "story": "W1.", "parts": ["rec-1"], "undo": "recording", "unfinished": False}
+
+
 def test_a_tap_without_a_word_saves_nothing(app, no_catch_up):
     assert Browser(app).connect().talk(silence(1)).finish() == ""
     assert the_recordings() == [] and no_catch_up == []

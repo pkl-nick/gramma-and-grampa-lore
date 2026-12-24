@@ -5,8 +5,9 @@
   - A story is never lost. Every sound stays in this page until the server says the story
     is saved. When the connection drops we keep recording, connect again, and send
     whatever the server does not have yet.
-  - There is nothing to learn. One button does everything, it always says what it will
-    do, and a second tap by accident does nothing.
+  - There is nothing to learn. One big button does the talking, it always says what it will
+    do, and a second tap by accident does nothing. The two small ones under it are for
+    second thoughts, and whatever they do can be taken back.
 
   Written for old iPads too, so no recent JavaScript.
 */
@@ -25,15 +26,21 @@
   var hint = document.getElementById("hint");
   var told = document.getElementById("told");
   var live = document.getElementById("live");
+  var undoButton = document.getElementById("undo");
+  var fixButton = document.getElementById("fix");
 
   var microphone = null;
   var recording = null;
+  var story = JSON.parse(page.dataset.told);    // what days.told_so_far says about it
+  var canPutBack = false;         // they have just undone something
+  var fixNext = false;            // they stopped talking to fix the words
 
 
   // ── What the screen says ─────────────────────────────────────────────────
 
   var LABELS = {
     ready: "Tap here and start talking",
+    editing: "One moment…",
     asking: "One moment…",
     listening: "I'm listening. Tap here when you're done.",
     saving: "Putting it in your Storybook…",
@@ -41,6 +48,8 @@
     blocked: "Tap here to try again"
   };
   var THANK_YOU = "Thank you, " + page.dataset.name + ". It's in your Storybook. See you tomorrow.";
+  var CHANGED = "Your changes are in your Storybook.";
+  var UNDONE = { recording: "I took out the last part you told me.", edit: "I took out your changes to the words." };
   var LISTENING = "Take your time. I'm all ears.";
   var CATCHING_UP = "Keep going. I can still hear you, and your words will catch up.";
   var TOO_QUIET = "I can't hear you yet. Try moving a little closer.";
@@ -55,6 +64,21 @@
     since = Date.now();
     label.textContent = LABELS[next];
     say(message || "");
+    showTools();
+  }
+
+  function showTools() {
+    var resting = state === "ready" || state === "saved" || state === "blocked";
+    offer(undoButton, resting && (canPutBack ? "Put it back" :
+      { recording: "Undo the last part", edit: "Undo my changes" }[story.undo]));
+    offer(fixButton, state === "listening" ? "Stop and fix the words" :
+      resting && !story.unfinished && (told.textContent ? "Fix the words" : "I'd rather type"));
+  }
+
+  function offer(tool, words) {
+    tool.hidden = !words;
+    tool.disabled = false;
+    if (words) tool.textContent = words;
   }
 
   function say(message) {
@@ -75,6 +99,7 @@
   });
 
   function start() {
+    canPutBack = false;
     show("asking");
     setTimeout(function () {
       if (state === "asking") say("If a box pops up, tap “Allow”.");
@@ -102,20 +127,77 @@
     recording.finish();
   }
 
-  function saved(story) {
+  function saved(now) {
+    var heard = now.parts.length > story.parts.length;
+    var fixing = fixNext;
     closeMicrophone();
     recording = null;
+    fixNext = false;
+    if (heard) tellAgain(now, THANK_YOU);
+    else tellAgain(now, "I didn't hear anything that time. Try again, a little closer.");
+    if (fixing && now.story) {
+      if (now.unfinished) say("Some of your words are still on their way. You can fix them in a few minutes.");
+      else fix();
+    }
+  }
+
+  /* Shows the story as it is now. */
+  function tellAgain(now, message) {
+    story = now;
     live.textContent = told.textContent = "";
-    hint.hidden = Boolean(story);
-    if (story) {
-      story.split("\n\n").forEach(function (paragraph) {
+    hint.hidden = Boolean(now.story);
+    if (now.story) {
+      now.story.split("\n\n").forEach(function (paragraph) {
         told.appendChild(document.createElement("p")).textContent = paragraph;
       });
-      box.scrollTop = 0;
-      show("saved", THANK_YOU);
-    } else {
-      show("ready", "I didn't hear anything that time. Try again, a little closer.");
     }
+    box.scrollTop = 0;
+    show(now.story ? "saved" : "ready", message);
+  }
+
+
+  // ── Second thoughts ──────────────────────────────────────────────────────
+
+  undoButton.addEventListener("click", function () {
+    if (undoButton.disabled || secondsInState() < 0.8) return;
+    var what = story.undo, back = canPutBack;
+    undoButton.disabled = fixButton.disabled = button.disabled = true;
+    window.changeStory(back ? page.dataset.putBack : page.dataset.undo).then(function (now) {
+      button.disabled = false;
+      canPutBack = !back;
+      tellAgain(now, back ? "It's back in your story." : UNDONE[what]);
+    }, function (error) {
+      console.error(error);
+      button.disabled = false;
+      showTools();
+      say("That didn't work. Please try again.");
+    });
+  });
+
+  fixButton.addEventListener("click", function () {
+    if (fixButton.disabled) return;
+    if (state === "listening") {
+      if (secondsInState() < 1.2) return;
+      fixNext = true;
+      stop();
+    } else {
+      fix();
+    }
+  });
+
+  function fix() {
+    var words = window.wordsIn(told), before = state;
+    show("editing");
+    window.openEditor({
+      text: words, parts: story.parts,
+      title: words ? "Fix the words" : "Type your story",
+      help: words ? "Tap a word to change it. Then tap Save." : document.querySelector(".card").textContent
+    }, function (now) {
+      canPutBack = false;
+      tellAgain(now, now.story ? (words ? CHANGED : THANK_YOU) : "");
+    }, function () {
+      show(before, before === "saved" ? THANK_YOU : "");
+    });
   }
 
 
@@ -250,7 +332,7 @@
     } else if (message.type === "saved") {
       this.over = true;
       this.socket.close();
-      saved(message.story);
+      saved(message);
     }
   };
 
@@ -356,7 +438,7 @@
       setTimeout(function () {
         if (state === "listening" && recording.chunks.length === before) stop();
       }, 2500);
-    } else if (state !== "saving" && Date.now() - hiddenAt > 30 * 60 * 1000) {
+    } else if (state !== "saving" && state !== "editing" && Date.now() - hiddenAt > 30 * 60 * 1000) {
       location.reload();
     }
   });

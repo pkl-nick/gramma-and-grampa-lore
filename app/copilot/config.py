@@ -50,10 +50,6 @@ COPILOT_CONFIG = {
     "addresses": {"gramma": _host(os.getenv("GRAMMA_ADDRESS", "")),
                   "grandpa": _host(os.getenv("GRANDPA_ADDRESS", ""))},
 
-    # The secret end of the family page's address: /family/<this>. There is no password, so
-    # it has to be long and random. Until it is set, there is no family page.
-    "family_page_key": os.getenv("FAMILY_PAGE_KEY", "").strip(),
-
     # The daily email goes out from this Gmail account. The app password comes from
     # https://myaccount.google.com/apppasswords; it is not the account's own password.
     # Google shows it in groups of four, so spaces are taken out.

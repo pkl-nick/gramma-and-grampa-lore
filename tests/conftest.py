@@ -21,7 +21,6 @@ def isolated(monkeypatch, tmp_path):
     for name, value in {"storage_account_name": "", "local_data_dir": str(tmp_path),
                         "azure_openai_endpoint": "", "azure_openai_live_endpoint": "",
                         "timezone": "America/Los_Angeles", "app_base_url": "https://stories.test", "addresses": {},
-                        "family_page_key": "a-key-that-nobody-can-guess",
                         "gmail_address": "", "gmail_app_password": "", "sender_name": "",
                         "twilio_account_sid": "", "twilio_auth_token": "", "twilio_from": ""}.items():
         monkeypatch.setitem(COPILOT_CONFIG, name, value)

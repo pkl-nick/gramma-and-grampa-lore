@@ -6,7 +6,8 @@ One question a day for Gramma and Grandpa. They tell the story out loud and see 
 |---|---|---|
 | Gramma | `https://HER-NAME.azurewebsites.net` | Today's question, one big button, her Storybook, your photos going by |
 | Grandpa | `https://HIS-NAME.azurewebsites.net` | The same, for him |
-| You | either address, plus `/family/YOUR-KEY` | Photos, what you know about them, the daily email, their timelines |
+| The family | either address, plus `/chat` | Ask anything about their lives, and get her take, his take, or both |
+| You | either address, plus `/admin` | Photos, what you know about them, the daily email, their timelines |
 
 ## Try it on your own computer
 
@@ -20,14 +21,15 @@ python -m pip install -r requirements-dev.txt
 python -m tests.support.demo
 ```
 
-Open <http://localhost:8000> for their pages and <http://localhost:8000/family/demo-family-page-key> for yours. The microphone is real, the transcription is not: for as long as it hears a voice, it types out a made-up story.
+Open <http://localhost:8000> for their pages and <http://localhost:8000/admin> for yours. The chat is at <http://localhost:8000/chat>. The microphone is real, the transcription is not: for as long as it hears a voice, it types out a made-up story.
 
 ## How it works
 
 1. **The question.** Each day has one card. Gramma's cards are written for her from everything she has told so far, your notes, and what is still missing from her timeline. Until there are stories to build on, she gets the starter cards in `app/copilot/prompts.py`.
-2. **The story.** The browser sends the sound over a WebSocket to `gpt-live-transcribe`, and the words come back while she talks. The browser keeps the whole recording until the server says it is saved, so a dropped connection or a restart costs nothing. After three quiet minutes a story saves itself.
+2. **The story.** The browser sends the sound over a WebSocket to `gpt-live-transcribe`, and the words come back while she talks. The browser keeps the whole recording until the server says it is saved, so a dropped connection or a restart costs nothing. After three quiet minutes a story saves itself. **Undo the last part** takes out what they said last, **Fix the words** opens the text to put a name right, and **I'd rather type** is for a day without talking. What they take out or change is kept, and can be put back.
 3. **The notes.** A minute after a story, `gpt-6.1-terra` writes its title and summary and notes the people, places, dates and turning points.
 4. **The next questions.** `gpt-6-luna` picks the earlier stories worth going back to, and `gpt-6.2-sol` writes the coming cards. Some go deeper, some open something new.
+5. **The chat.** `gpt-6.1-terra` answers the family from the stories of whoever is asked, with links to them. It reads all of them while they fit; after about a month of long stories it first picks the ones that matter to the question. The two apps share one storage account, so either address can ask either of them. Nothing said in the chat is kept.
 
 Everything is kept as files in one Blob container: a JSON document per day, the recordings, the photos, and the notes made from them. There is no database and no ChromaDB. ChromaDB keeps its data in SQLite, and App Service's permanent disk is a network share where SQLite's file locking is unreliable. Two people with one story a day also stay small enough for a model to read the notes itself, and choosing what to ask next takes judgment, not similarity search.
 
@@ -56,7 +58,7 @@ Give the deployments the same names as the models:
 |---|---|---|---|
 | `gpt-live-transcribe` | 2026-07-28 | Their words, live | While they talk |
 | `gpt-6-luna` | 2026-09-22 | Picking earlier stories to go back to | Once per story, from the ninth on |
-| `gpt-6.1-terra` | 2026-10-26 | Notes and summaries | Once per story |
+| `gpt-6.1-terra` | 2026-10-26 | Notes and summaries, and the family's chat | Once per story, and for every question in the chat |
 | `gpt-6.2-sol` | 2026-11-17 | Writing the questions | Once per story |
 
 ```powershell
@@ -84,7 +86,7 @@ foreach ($app in $gramma, $grandpa) {
 
 > **Create the apps with these commands, not in the portal.** The portal now adds random characters to a new app's address (`janedoe-a1b2c3.westus3-01.azurewebsites.net`), and that [cannot be changed afterwards](https://learn.microsoft.com/en-us/azure/app-service/reference-dangling-subdomain-prevention). Check the `defaultHostName` that `az webapp create` prints. If a name is taken, pick another before going on.
 
-Keep the startup command as it is. The app must run as **one process**, because recordings in progress live in its memory. `--no-access-log` keeps your page's private address out of the log.
+Keep the startup command as it is. The app must run as **one process**, because recordings in progress live in its memory.
 
 ### 4. What the apps may use
 
@@ -102,14 +104,10 @@ New roles can take a few minutes to work.
 
 ### 5. Settings
 
-This also makes the secret end of your own page's address and prints it. Keep it somewhere safe.
-
 ```powershell
-$key = python -c "import secrets; print(secrets.token_urlsafe(24))"
 foreach ($app in $gramma, $grandpa) {
-  az webapp config appsettings set --name $app --resource-group $group --output none --settings AZURE_OPENAI_ENDPOINT="https://$openai.openai.azure.com" STORAGE_ACCOUNT_NAME=$storage GRAMMA_ADDRESS="$gramma.azurewebsites.net" GRANDPA_ADDRESS="$grandpa.azurewebsites.net" FAMILY_PAGE_KEY=$key SCM_DO_BUILD_DURING_DEPLOYMENT=true
+  az webapp config appsettings set --name $app --resource-group $group --output none --settings AZURE_OPENAI_ENDPOINT="https://$openai.openai.azure.com" STORAGE_ACCOUNT_NAME=$storage GRAMMA_ADDRESS="$gramma.azurewebsites.net" GRANDPA_ADDRESS="$grandpa.azurewebsites.net" SCM_DO_BUILD_DURING_DEPLOYMENT=true
 }
-"Your page: https://$gramma.azurewebsites.net/family/$key"
 ```
 
 Every other setting is explained in [.env.example](.env.example). To run one app for both of them instead, leave out the two `_ADDRESS` settings; their pages are then `/gramma` and `/grandpa`.
@@ -125,7 +123,7 @@ Do this again after every change. If a page does not open, look in the log: `az 
 
 ## Your page
 
-Open it on your phone and add it to your home screen. The address is the only lock on it: whoever has it can use it, and nothing on Gramma's or Grandpa's pages leads there. If it ever gets around, change `FAMILY_PAGE_KEY` on both apps, and the old address stops working.
+It is at `/admin` on both sites, and it is the same page: the photos and notes are shared. Open it on your phone and add it to your home screen. There is no password, on purpose, so anyone who finds it can use it. Nothing on Gramma's or Grandpa's pages leads there.
 
 - **Photos.** Pick as many as you like at once and keep the page open while they go up. If the connection drops, it tries again by itself, and after a while offers to carry on. A photo that is already there is skipped, so you can pick a whole album again and only the new ones are added. Photos are made small on your phone first, which also leaves out where they were taken. Add iPhone photos from the iPhone itself: most Windows browsers cannot open its HEIC files. The ones from the last week come by first, then the others in a different order every day.
 - **Born in.** Turns "when I was nine" into a place on the timeline and shows which years are still empty.
@@ -160,7 +158,7 @@ I could not try this on a real iPhone or iPad, and the names of the menus differ
 
 ## Good to know
 
-- **There is no login.** Whoever has or guesses their address can read their stories and add to them. Search engines are asked to stay away. Keep the code private if you write the real addresses in it.
+- **There is no login**, on any page. Whoever has or guesses their address can read their stories, add to them, use the chat and change what is on the admin page. Search engines are asked to stay away. Keep the code private if you write the real addresses in it.
 - **Everything is kept**: the words, the recordings and the photos, under `GrandparentsDownload/` in the storage account. Copy that folder and you have it all.
 - **Azure's content filter** may refuse a story about war or violence. The words are kept. Only the title and summary are missing.
 - **When something fails**, the app tries again by itself after ten minutes, then twenty, then forty, and so on. If Azure is away while they talk, the recording is kept and its words are filled in later.
@@ -173,6 +171,7 @@ What it costs per month, at list prices:
 | App Service plan B1 on Linux, for both apps | about $12 |
 | Live transcription, 10 minutes a day | about $5 per person |
 | Text models | about $3 to $4 per person at first, $7 to $8 after a year of daily stories (estimated, not measured) |
+| The chat | a cent or so for a question at first, up to about 10 cents once there are many stories (estimated, not measured) |
 | Storage | cents, growing by about 2 GB a month |
 
 ## Working on it
@@ -191,8 +190,8 @@ python -m pytest
 
 | Where | What |
 |---|---|
-| `asgi.py`, `app/main/` | The pages (`routes.py`), your page (`family.py`), the live sound (`listen.py`) |
-| `app/services/` | What happens: stories, recordings, transcription, notes, questions, photos, email |
+| `asgi.py`, `app/main/` | The pages and the chat (`routes.py`), the admin page (`family.py`), the live sound (`listen.py`) |
+| `app/services/` | What happens: stories, recordings, transcription, notes, questions, the chat, photos, email |
 | `app/copilot/prompts.py` | Every prompt, the starter cards and the forms the models fill in |
 | `app/copilot/config.py` | Every setting |
 | `app/shared_utils/` | Azure sign-in, the model wrapper, storage |

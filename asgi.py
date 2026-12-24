@@ -21,7 +21,6 @@ from starlette.websockets import WebSocket  # noqa: E402
 
 from app import app as flask_app  # noqa: E402
 from app.copilot.config import COPILOT_CONFIG  # noqa: E402
-from app.main import family  # noqa: E402
 from app.main.listen import listen  # noqa: E402
 from app.services import catch_up, daily_question, storytellers  # noqa: E402
 from app.shared_utils.azure_clients import aoai_configured, get_live_client  # noqa: E402
@@ -30,8 +29,6 @@ _pages = WSGIMiddleware(flask_app)
 
 
 def _start_up() -> None:
-    if not family.is_on():
-        print(f"[family page] Off. Set FAMILY_PAGE_KEY to at least {family.SHORTEST_KEY} random characters.")
     if aoai_configured():
         get_live_client().realtime      # loads slowly the first time; do not make them wait for it
     else:

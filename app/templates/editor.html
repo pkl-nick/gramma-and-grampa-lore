@@ -1,0 +1,14 @@
+{# Covers the page while they fix the words or type a story. js/editor.js opens it. The buttons
+   are above the words, where the keyboard of a phone or a tablet never covers them. #}
+<form id="editor" class="editor" hidden data-words="{{ url_for('main.words', storyteller_id=storyteller.id, day=day) }}">
+  <div>
+    <h2></h2>
+    <div class="tools">
+      <button type="submit" class="save">Save</button>
+      <button type="button">Go back</button>
+    </div>
+    <p class="help" role="status"></p>
+    <textarea aria-label="Your story" autocapitalize="sentences" spellcheck="true"></textarea>
+  </div>
+</form>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>

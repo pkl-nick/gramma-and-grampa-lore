@@ -1,4 +1,4 @@
-"""The family's own page: its private address, notes, photos, the daily email and the timeline."""
+"""The admin page: its address, notes, photos, the daily email and the timeline."""
 
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -11,7 +11,7 @@ from app.services import daily_question, days, knowledge, photos, storytellers
 
 from .support.notes import card, notes
 
-FAMILY = "/family/a-key-that-nobody-can-guess"
+ADMIN = "/admin"
 JPEG = b"\xff\xd8%s\xff\xd9"
 FORM = {"born": "1938", "about": "Grew up in Toronto.", "leave_alone": "The accident\n\n  Uncle Ray \n",
         "email": " gramma@home.test ", "send_at": "08:30", "timezone": "America/Toronto"}
@@ -29,95 +29,74 @@ def read(client, address):
 
 
 def add(client, name="photo", shape=1.5):
-    return client.post(f"{FAMILY}/photos?shape={shape}", data=JPEG % name.encode()).get_json()
+    return client.post(f"{ADMIN}/photos?shape={shape}", data=JPEG % name.encode()).get_json()
 
 
-# ── the private address ─────────────────────────────────────────────────────
-FAMILY_ROUTES = [rule for rule in app.url_map.iter_rules() if rule.endpoint.startswith("family.")]
+# ── the address ─────────────────────────────────────────────────────────────
+def test_the_admin_page_is_simply_there(client):
+    assert "<h1>Admin</h1>" in read(client, "/admin") and "<h1>Admin</h1>" in read(client, "/admin/")
 
 
-@pytest.mark.parametrize("rule", FAMILY_ROUTES, ids=lambda rule: rule.endpoint)
-def test_without_the_key_there_is_no_family_page(client, rule, monkeypatch):
-    def status(key):
-        address = rule.rule.replace("<key>", key).replace("<storyteller_id>", "gramma").replace("<photo_id>", "1")
-        method = "POST" if "POST" in rule.methods else "GET"
-        return client.open(address, method=method, data=FORM if rule.endpoint == "family.save" else b"").status_code
-    key = COPILOT_CONFIG["family_page_key"]
-    assert status(key) in (200, 400)                    # 400: no photo was sent
-    assert [status(wrong) for wrong in ("x", key[:-1], key + "x", key.upper(), "é")] == [404] * 5
-    for not_a_secret in ("", "x", "nineteen-characters"):
-        monkeypatch.setitem(COPILOT_CONFIG, "family_page_key", not_a_secret)
-        assert status(not_a_secret or "x") == 404
-
-
-def test_a_wrong_key_looks_like_any_other_wrong_address(client):
-    assert client.get("/family/x").get_data() == client.get("/nobody").get_data() == client.get("/family").get_data()
-    assert client.get(FAMILY + "/").status_code == 200
-
-
-def test_nothing_gives_the_key_away(client, tell):
+def test_nothing_the_grandparents_see_leads_to_it(client, tell):
     tell("2026-12-01", "It was winter.")
-    photo = add(client)
     email = daily_question.compose_email(storytellers.get("gramma"), days.get_day("gramma", "2026-12-01"))
-    theirs = [read(client, page) for page in ("/", "/gramma", "/gramma/stories", "/gramma/stories/2026-12-01")]
-    for shown in [*theirs, photo["src"], *(part.get_content() for part in email.iter_parts())]:
-        assert COPILOT_CONFIG["family_page_key"] not in shown and "/family" not in shown
-    assert client.get(FAMILY).headers["Referrer-Policy"] == "no-referrer"
+    theirs = [read(client, page) for page in ("/", "/gramma", "/gramma/stories", "/gramma/stories/2026-12-01", "/chat")]
+    assert all("/admin" not in shown for shown in [*theirs, *(part.get_content() for part in email.iter_parts())])
 
 
 # ── what you know ───────────────────────────────────────────────────────────
 def test_what_you_save_is_there_next_time_and_brings_new_questions(client, gpt, no_catch_up):
-    answer = client.post(f"{FAMILY}/gramma", data=FORM).get_json()
+    answer = client.post(f"{ADMIN}/gramma", data=FORM).get_json()
     assert answer == {"message": "Saved.", "writing": True} and no_catch_up == ["gramma"]
     saved = storytellers.get("gramma")
     assert (saved["born"], saved["leave_alone"], saved["email"]) == (1938, ["The accident", "Uncle Ray"], "gramma@home.test")
-    page = read(client, FAMILY)
+    page = read(client, ADMIN)
     assert 'value="1938"' in page and "The accident\nUncle Ray</textarea>" in page
     assert '<option value="America/Toronto"' not in page and "<option selected>America/Toronto</option>" in page
 
 
 def test_a_change_that_is_not_about_them_writes_no_new_questions(client, gpt, no_catch_up):
-    client.post(f"{FAMILY}/gramma", data=FORM)
+    client.post(f"{ADMIN}/gramma", data=FORM)
     no_catch_up.clear()
-    assert client.post(f"{FAMILY}/gramma", data={**FORM, "send_at": "10:00"}).get_json()["writing"] is False
+    assert client.post(f"{ADMIN}/gramma", data={**FORM, "send_at": "10:00"}).get_json()["writing"] is False
     assert not no_catch_up and storytellers.get("gramma")["send_at"] == "10:00"
 
 
 def test_a_number_saved_earlier_survives_while_texting_is_off(client):
     storytellers.save({**storytellers.get("gramma"), "phone": "+15550002"})
-    client.post(f"{FAMILY}/gramma", data=FORM)
-    assert storytellers.get("gramma")["phone"] == "+15550002" and 'name="phone"' not in read(client, FAMILY)
+    client.post(f"{ADMIN}/gramma", data=FORM)
+    assert storytellers.get("gramma")["phone"] == "+15550002" and 'name="phone"' not in read(client, ADMIN)
 
 
 # ── questions ───────────────────────────────────────────────────────────────
 def test_you_see_todays_question_and_what_is_coming_up(client, gramma, deck):
     deck(card("Whose coat was that?"), card("Who taught you to drive?"))
-    page = read(client, FAMILY)
+    page = read(client, ADMIN)
     assert "<blockquote>Whose coat was that?</blockquote>" in page and "<li>Who taught you to drive?</li>" in page
-    assert client.get(f"{FAMILY}/gramma/coming-up").get_json() == {"questions": ["Who taught you to drive?"]}
+    assert client.get(f"{ADMIN}/gramma/coming-up").get_json() == {"questions": ["Who taught you to drive?"]}
 
 
 def test_you_can_pick_a_different_question(client, gramma, deck):
     deck(card("Whose coat was that?"), card("Who taught you to drive?"))
-    read(client, FAMILY)
-    answer = client.post(f"{FAMILY}/gramma/another").get_json()
+    read(client, ADMIN)
+    answer = client.post(f"{ADMIN}/gramma/another").get_json()
     assert answer["question"] == "Who taught you to drive?" and answer["can_change"] and answer["questions"] == []
     assert "Who taught you to drive?" in read(client, "/gramma")
 
 
 def test_an_answered_question_cannot_be_swapped(client, tell):
     tell("2026-12-01", "It was winter.")
-    assert re.search(r'<button class="plain" hidden>Pick a different one', read(client, FAMILY))
+    assert re.search(r'<button class="plain" hidden>Pick a different one', read(client, ADMIN))
 
 
 # ── the daily email ─────────────────────────────────────────────────────────
 def test_the_trial_email_goes_to_you_and_does_not_count(client, monkeypatch):
-    assert "The daily email is off" in read(client, FAMILY)
+    assert "The daily email is off" in read(client, ADMIN)
     monkeypatch.setitem(COPILOT_CONFIG, "gmail_address", "nick@gmail.test")
     monkeypatch.setitem(COPILOT_CONFIG, "gmail_app_password", "abcdefgh")
     sent = []
     monkeypatch.setattr(daily_question, "send_email", lambda person, record: sent.append(person["email"]))
-    assert client.post(f"{FAMILY}/gramma/trial").get_json() == {"message": "Sent to nick@gmail.test."}
+    assert client.post(f"{ADMIN}/gramma/trial").get_json() == {"message": "Sent to nick@gmail.test."}
     assert sent == ["nick@gmail.test"] and "sent" not in days.get_day("gramma", "2026-12-01")
 
 
@@ -125,7 +104,7 @@ def test_a_refused_password_is_explained(client, monkeypatch):
     def refuse(person, record):
         raise OSError("Username and Password not accepted")
     monkeypatch.setattr(daily_question, "send_email", refuse)
-    assert "Username and Password not accepted" in client.post(f"{FAMILY}/gramma/trial").get_json()["message"]
+    assert "Username and Password not accepted" in client.post(f"{ADMIN}/gramma/trial").get_json()["message"]
 
 
 # ── photos ──────────────────────────────────────────────────────────────────
@@ -137,7 +116,7 @@ def test_a_photo_is_on_every_page_of_theirs_until_you_remove_it(client, tell):
     assert client.get(photo["src"]).data == JPEG % b"beach" and "immutable" in client.get(photo["src"]).headers["Cache-Control"]
     assert all('class="collage"' in read(client, page) and photo["src"] in read(client, page) for page in pages)
     assert "flex: 1.5 0 calc(1.5 * var(--row))" in read(client, "/gramma")
-    client.post(f"{FAMILY}/photos/{photo['id']}/remove")
+    client.post(f"{ADMIN}/photos/{photo['id']}/remove")
     assert client.get(photo["src"]).status_code == 404 and "collage" not in read(client, "/gramma")
 
 
@@ -155,12 +134,12 @@ def test_many_photos_at_once_all_arrive(client):
 
 @pytest.mark.parametrize("sent", [b"", b"<html>", (JPEG % b"beach")[:-1]])
 def test_half_a_photo_is_refused(client, sent):
-    assert client.post(f"{FAMILY}/photos?shape=1.5", data=sent).status_code == 400 and not photos.everything()
+    assert client.post(f"{ADMIN}/photos?shape=1.5", data=sent).status_code == 400 and not photos.everything()
 
 
 def test_an_upload_that_is_cut_off_is_refused(client):
     whole = JPEG % b"beach"
-    response = client.post(f"{FAMILY}/photos?shape=1.5", data=whole,
+    response = client.post(f"{ADMIN}/photos?shape=1.5", data=whole,
                            environ_overrides={"CONTENT_LENGTH": str(len(whole) + 1)})
     assert response.status_code == 400 and not photos.everything()
 
@@ -207,9 +186,9 @@ def test_the_timeline_shows_what_is_told_and_what_is_missing(client, tell):
     knowledge.update_day("gramma", "2026-12-01", memory={"read": "x", **notes(moments=[
         {"what": "Left the farm", "kind": "event", "when": "the fall I was nineteen", "year": 1957},
         {"what": "Never trusted a bank again", "kind": "lesson", "when": "", "year": 1961}])})
-    page = re.sub(r"\s+", " ", read(client, f"{FAMILY}/gramma/timeline"))
+    page = re.sub(r"\s+", " ", read(client, f"{ADMIN}/gramma/timeline"))
     assert 'href="/gramma/stories/2026-12-01">Left the farm</a> <small>the fall I was nineteen</small>' in page
     assert "Never trusted a bank again</a> <small>1961</small> <b>Lesson</b>" in page
     assert re.search(r"1940s, age 2 to 11</h2> <p class=\"gap\">Nothing yet</p>", page)
     assert "Add the year they were born" not in page
-    assert "Add the year they were born" in read(client, f"{FAMILY}/grandpa/timeline")
+    assert "Add the year they were born" in read(client, f"{ADMIN}/grandpa/timeline")

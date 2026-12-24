@@ -1,4 +1,4 @@
-/* The family page: forms that save in place, and photos made small before they are sent. */
+/* The admin page: forms that save in place, and photos made small before they are sent. */
 (() => {
   "use strict";
 

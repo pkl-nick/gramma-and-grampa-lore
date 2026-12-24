@@ -58,7 +58,7 @@ def moment(what, year=0, kind="event", when=""):
 
 
 def day_with(*moments, day="2026-12-01"):
-    return {"day": day, "memory": notes(moments=list(moments))}
+    return {"day": day, "told": "x", "memory": notes(moments=list(moments))}
 
 
 def test_the_timeline_runs_in_the_order_it_was_lived_and_shows_the_gaps(gramma, clock):

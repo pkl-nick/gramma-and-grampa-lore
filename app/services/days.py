@@ -1,9 +1,17 @@
 """
 One document per day: the question that was asked and the story that was told.
 
+A story is made of `recordings`, one for each press of the microphone, and `edits`, one for
+each time they fixed the words by hand. The latest edit stands in for the recordings it
+`covers`; what they say after it is added at the end. Nothing is ever thrown away: what
+they undo moves to `undone`, from where it can be put back.
+
 These documents are the source of truth. The knowledge base, the deck and the summaries
 are all made from them.
 """
+
+import re
+from datetime import datetime, timezone
 
 from ..copilot.config import audio_path, day_path
 from ..shared_utils.blob_factory import read_bytes, read_json, write_bytes, write_json
@@ -32,7 +40,7 @@ def question_for(storyteller: dict, day: str) -> dict:
 
 def can_change_question(record: dict) -> bool:
     """Not once they have answered it, or have it in their mailbox."""
-    return not record["recordings"] and not record.get("sent")
+    return not record["recordings"] and not story_of(record) and not record.get("sent")
 
 
 def change_question(storyteller: dict) -> dict:
@@ -56,7 +64,39 @@ def get_day(storyteller_id: str, day: str):
 
 def story_of(record: dict) -> str:
     """The whole story as text. Each press of the microphone starts a new paragraph."""
-    return "\n\n".join(r["text"] for r in record["recordings"] if r["text"])
+    edit = _latest_edit(record)
+    parts = [edit["text"]] + [r["text"] for r in record["recordings"] if r["id"] not in edit["covers"]]
+    return "\n\n".join(part for part in parts if part)
+
+
+def _latest_edit(record: dict) -> dict:
+    return (record.get("edits") or [{"text": "", "covers": []}])[-1]
+
+
+def _next_undo(record: dict) -> str:
+    """What "undo" takes back: "edit", "recording", or "" when there is nothing."""
+    covered = _latest_edit(record)["covers"]
+    if any(r["id"] not in covered for r in record["recordings"]):
+        return "recording"
+    return "edit" if record.get("edits") else ""
+
+
+def told_so_far(record: dict) -> dict:
+    """What the page needs to show the story and offer to change it. `parts` comes back
+    with an edit, so that it only replaces what they had in front of them."""
+    return {"story": story_of(record), "parts": [r["id"] for r in record["recordings"]], "undo": _next_undo(record),
+            "unfinished": any(not r["complete"] for r in record["recordings"])}
+
+
+def _file(storyteller_id: str, record: dict) -> dict:
+    """Write a day whose story has changed, and tell the knowledge base."""
+    write_json(day_path(storyteller_id, record["day"]), record)
+    knowledge.update_day(
+        storyteller_id, record["day"],
+        told=knowledge.fingerprint(story_of(record)),
+        seconds=sum(r["seconds"] for r in record["recordings"]),
+        unfinished=any(not r["complete"] for r in record["recordings"]))
+    return record
 
 
 def save_recording(storyteller_id: str, day: str, recording: dict, wav: bytes = None) -> dict:
@@ -66,15 +106,56 @@ def save_recording(storyteller_id: str, day: str, recording: dict, wav: bytes = 
         write_bytes(recording["audio"], wav, "audio/wav")
     with lock_for(storyteller_id):
         record = get_day(storyteller_id, day)
+        if wav is None and any(recording["id"] == entry.get("id") for _kind, entry in record.get("undone", [])):
+            return record       # its words were completed after they had taken it out
         record["recordings"] = [r for r in record["recordings"] if r["id"] != recording["id"]] + [recording]
         record["recordings"].sort(key=lambda r: r["started"])
-        write_json(day_path(storyteller_id, day), record)
-        knowledge.update_day(
-            storyteller_id, day,
-            told=knowledge.fingerprint(story_of(record)),
-            seconds=sum(r["seconds"] for r in record["recordings"]),
-            unfinished=any(not r["complete"] for r in record["recordings"]))
-    return record
+        return _file(storyteller_id, record)
+
+
+# ── second thoughts ─────────────────────────────────────────────────────────
+def edit_story(storyteller_id: str, day: str, text: str, parts: list) -> dict:
+    """They fixed the words by hand, or typed the story. `parts` are the recordings they
+    had in front of them; one that was added meanwhile stays, after their text."""
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(line.rstrip() for line in text.splitlines())).strip()
+    with lock_for(storyteller_id):
+        record = get_day(storyteller_id, day)
+        known = [r["id"] for r in record["recordings"]]
+        covers = [part for part in known if part in parts or part in _latest_edit(record)["covers"]]
+        if text == story_of(record) and covers == known:
+            return record
+        record["edits"] = record.get("edits", []) + [
+            {"text": text, "covers": covers, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}]
+        return _file(storyteller_id, record)
+
+
+def undo(storyteller_id: str, day: str) -> dict:
+    """Take back the last thing they did: a recording, or a change to the words."""
+    with lock_for(storyteller_id):
+        record = get_day(storyteller_id, day)
+        kind = _next_undo(record)
+        if not kind:
+            return record
+        done = record["edits"] if kind == "edit" else record["recordings"]
+        covered = _latest_edit(record)["covers"]
+        last = done[-1] if kind == "edit" else [r for r in done if r["id"] not in covered][-1]
+        done.remove(last)
+        record["undone"] = record.get("undone", []) + [[kind, last]]
+        return _file(storyteller_id, record)
+
+
+def put_back(storyteller_id: str, day: str) -> dict:
+    """Undo the undo."""
+    with lock_for(storyteller_id):
+        record = get_day(storyteller_id, day)
+        if not record.get("undone"):
+            return record
+        kind, last = record["undone"].pop()
+        done = record.setdefault("edits" if kind == "edit" else "recordings", [])
+        done.append(last)
+        if kind == "recording":
+            done.sort(key=lambda r: r["started"])
+        return _file(storyteller_id, record)
 
 
 def mark(storyteller_id: str, day: str, **changes) -> None:

@@ -116,7 +116,8 @@ def _year(value) -> int:
 
 # ── what the entries add up to ──────────────────────────────────────────────
 def remembered(days: list) -> list:
-    return [d for d in days if d.get("memory")]
+    """The days we have notes on. Not a story they have taken back since."""
+    return [d for d in days if d.get("memory") and d["told"]]
 
 
 def known_people(days: list) -> list:

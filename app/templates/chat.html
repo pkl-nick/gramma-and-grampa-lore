@@ -1,0 +1,32 @@
+{% set stylesheet = "css/chat.css" %}
+{% extends "base.html" %}
+{% block title %}Ask {{ asked.name }}{% endblock %}
+{% block body %}
+<body>
+  <header>
+    <h1>Ask {{ asked.name }}</h1>
+    <p>The answers come from what {{ people | map(attribute="name") | join(" and ") }} have told out loud. Ask one of them, or both to get each one's take.</p>
+  </header>
+  <div id="talked" role="log">
+    <div class="starters">
+      <button type="button">What was growing up like?</button>
+      <button type="button">Who mattered most to them?</button>
+      <button type="button">What did they learn the hard way?</button>
+    </div>
+  </div>
+  <form>
+    {% if people | length > 1 %}
+    <fieldset class="whom" aria-label="Whom to ask">
+      {% for person in people %}<label><input type="radio" name="whom" value="{{ person.id }}"{{ " checked" if person.id == asked.id }}>Ask {{ person.name }}</label>{% endfor %}
+      <label><input type="radio" name="whom" value="">Ask both</label>
+    </fieldset>
+    {% endif %}
+    <div class="ask">
+      <textarea aria-label="Your question" placeholder="Ask anything" rows="1" maxlength="4000"></textarea>
+      <button>Ask</button>
+    </div>
+  </form>
+  <script id="people" type="application/json">{{ addresses | tojson }}</script>
+  <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+</body>
+{% endblock %}

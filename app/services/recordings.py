@@ -34,7 +34,7 @@ class Recording:
         self.id, self.storyteller, self.day = recording_id, storyteller, day
         self.started = storytellers.now_for(storyteller).isoformat(timespec="seconds")
         self.transcript = LiveTranscript(**hints)
-        self.story = None           # the day's whole story, once this one is saved
+        self.story = None           # days.told_so_far, once this one is saved
         self.telling = None         # the task sending words to the browser
         self._done = asyncio.Event()
         self._life = asyncio.create_task(self._until_saved())
@@ -63,11 +63,11 @@ class Recording:
         return (time.monotonic() - self.transcript.last_sign > QUIET_LIMIT
                 or self.transcript.seconds() > LONGEST)
 
-    def _save(self, complete: bool) -> str:
-        """File the recording under its day. Returns the day's whole story."""
+    def _save(self, complete: bool) -> dict:
+        """File the recording under its day. Returns what the day's story is now."""
         storyteller_id, text = self.storyteller["id"], self.transcript.text()
         if complete and not text:           # they never said anything
-            return days.story_of(days.get_day(storyteller_id, self.day))
+            return days.told_so_far(days.get_day(storyteller_id, self.day))
         record = days.save_recording(storyteller_id, self.day, {
             "id": self.id, "started": self.started, "seconds": self.transcript.seconds(),
             "text": text, "complete": complete,
@@ -75,7 +75,7 @@ class Recording:
         print(f"[recordings] saved {self.transcript.seconds():.0f}s for {storyteller_id} on {self.day}"
               + ("" if complete else " (some words still to be transcribed)"))
         catch_up.soon(storyteller_id, after=catch_up.AFTER_A_STORY)
-        return days.story_of(record)
+        return days.told_so_far(record)
 
 
 async def open_recording(storyteller_id: str, day: str, recording_id: str) -> Recording:
@@ -101,5 +101,5 @@ def already_saved(storyteller_id: str, day: str, recording_id: str, size: int):
     record = days.get_day(storyteller_id, day) or {"recordings": []}
     saved = next((r for r in record["recordings"] if r["id"] == recording_id), None)
     if saved and size <= round(saved["seconds"] * BYTES_PER_SECOND):
-        return days.story_of(record)
+        return days.told_so_far(record)
     return None

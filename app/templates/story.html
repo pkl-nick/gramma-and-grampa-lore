@@ -19,8 +19,12 @@
       <p class="help">A short version of your story will be here in a few minutes.</p>
     {% endif %}
     <h2>In your own words</h2>
-    <div class="words">{% for paragraph in story | paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    <div id="words" class="words">{% for paragraph in story | paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    {% if not told.unfinished %}
+    <div class="tools"><button id="fix-story" type="button" data-parts='{{ told.parts | tojson }}'>Fix the words</button></div>
+    {% endif %}
   </main>
+  {% with day = entry.day %}{% include "editor.html" %}{% endwith %}
   {% include "back.html" %}
 </body>
 {% endblock %}
