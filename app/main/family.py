@@ -7,13 +7,14 @@ It is open to anyone, on purpose: the family wanted no password and no secret in
 Nothing the grandparents see leads here, only so that they do not end up in it by accident.
 """
 
+import re
+
 from flask import Blueprint, abort, jsonify, render_template, request, url_for
 
-from ..services import catch_up, daily_question, days, knowledge, photos, questions, storytellers
+from ..services import catch_up, daily_question, days, knowledge, notes, photos, questions, storytellers
 from ..shared_utils.azure_clients import aoai_configured
 
 family = Blueprint("family", __name__, url_prefix="/admin")
-
 
 
 @family.after_request
@@ -29,7 +30,11 @@ def _storyteller(storyteller_id: str) -> dict:
 
 def _question(storyteller: dict) -> dict:
     record = days.today_for(storyteller)
-    return {"question": record["card"]["question"], "can_change": days.can_change_question(record)}
+    can_change = days.can_change_question(record)
+    return {"question": record["card"]["question"], "can_change": can_change,
+            "why_not": "" if can_change else f"{storyteller['name']} has already answered this one, so it stays for today."
+            if days.story_of(record) or record["recordings"] else
+            f"This one has already been emailed to {storyteller['name']}, so it stays for today."}
 
 
 def _coming_up(storyteller: dict) -> list:
@@ -38,7 +43,8 @@ def _coming_up(storyteller: dict) -> list:
 
 @family.route("", strict_slashes=False)
 def page():
-    people = [{**person, **_question(person), "coming_up": _coming_up(person)} for person in storytellers.everyone()]
+    people = [{**person, **_question(person), "coming_up": _coming_up(person), "told": days.told_stories(person["id"]),
+               "again": days.to_tell_again(person["id"])} for person in storytellers.everyone()]
     return render_template("family.html", people=people, photos=photos.everything(),
                            writes_questions=aoai_configured(), sends_email=daily_question.email_configured(),
                            sends_text=daily_question.text_configured())
@@ -47,15 +53,26 @@ def page():
 @family.route("/<storyteller_id>", methods=["POST"])
 def save(storyteller_id):
     person, form = _storyteller(storyteller_id), request.form
-    changed = {**person, "born": int(form["born"] or 0), "about": form["about"].strip(),
+    changed = {**person, "born": int(form["born"] or 0), "about": form["about"].replace("\r\n", "\n").strip(),
                "email": form["email"].strip(), "phone": form.get("phone", person["phone"]).strip(),
-               "send_at": form["send_at"],
-               "leave_alone": [line.strip() for line in form["leave_alone"].splitlines() if line.strip()]}
+               "send_at": form["send_at"]}
+    changed = notes.write(changed, "leave_alone", form["leave_alone"])
     storytellers.save(changed)
     new_notes = any(changed[field] != person[field] for field in ("born", "about", "leave_alone"))
     if new_notes:
         catch_up.soon(person["id"])
     return jsonify(message="Saved.", writing=new_notes and aoai_configured())
+
+
+@family.route("/<storyteller_id>/notes", methods=["POST"])
+def set_notes(storyteller_id):
+    """Puts a box back the way it was, when what was just said has to go."""
+    person, field = _storyteller(storyteller_id), request.form["field"]
+    if field not in notes.BETWEEN:
+        abort(400)
+    storytellers.save(notes.write(person, field, request.form["text"].replace("\r\n", "\n")))
+    catch_up.soon(person["id"], after=catch_up.AFTER_A_STORY)
+    return jsonify(message="Taken out.")
 
 
 @family.route("/<storyteller_id>/timeline")
@@ -78,12 +95,31 @@ def another(storyteller_id):
     return jsonify(**_question(person), questions=_coming_up(person), message="Changed.")
 
 
-@family.route("/<storyteller_id>/trial", methods=["POST"])
-def trial(storyteller_id):
+@family.route("/<storyteller_id>/stories/<day>/<change>", methods=["POST"])
+def change_story(storyteller_id, day, change):
+    """Delete a story so they can tell it again, or bring it back."""
+    person, changes = _storyteller(storyteller_id), {"start-over": days.start_over, "put-back": days.put_back}
+    if change not in changes or not any(entry["day"] == day for entry in knowledge.load(person["id"])):
+        abort(404)
+    if change == "put-back" and not days.can_bring_back(days.get_day(person["id"], day)):
+        return jsonify(message=f"{person['name']} has already told it again.")
+    changes[change](person["id"], day)
+    catch_up.soon(person["id"], after=catch_up.AFTER_A_STORY)
+    where = "on the main page" if day == storytellers.day_for(person) else "at the top of My Storybook"
+    return jsonify(**_question(person), message="It's back." if change == "put-back" else
+                   f"Deleted. {person['name']} can tell it again: the question is waiting {where}.")
+
+
+@family.route("/<storyteller_id>/test-email", methods=["POST"])
+def test_email(storyteller_id):
+    person, address = _storyteller(storyteller_id), request.form["email"].strip()
+    if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", address):
+        return jsonify(message="Fill in an email address above first.")
     try:
-        return jsonify(message=f"Sent to {daily_question.send_trial(_storyteller(storyteller_id))}.")
+        daily_question.send_test(person, address)
+        return jsonify(message=f"Sent to {address}.")
     except Exception as e:  # noqa: BLE001 - the reason is what you need to see here
-        return jsonify(message=f"Gmail did not take it: {type(e).__name__}: {e}")
+        return jsonify(message=f"It did not go out: {type(e).__name__}: {e}")
 
 
 # ── photos ──────────────────────────────────────────────────────────────────

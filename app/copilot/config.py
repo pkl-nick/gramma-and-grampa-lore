@@ -86,6 +86,11 @@ def audio_path(storyteller_id: str, name: str) -> str:
     return f"{COPILOT_CONFIG['copilot_base_path']}/{storyteller_id}/audio/{name}.wav"
 
 
+def notes_audio_path(storyteller_id: str, name: str) -> str:
+    """The family talking about one of them, on the admin page."""
+    return f"{COPILOT_CONFIG['copilot_base_path']}/{storyteller_id}/notes/{name}.wav"
+
+
 def knowledge_base_path(storyteller_id: str) -> str:
     """What has been learned so far. Derived from the days, so it can be rebuilt."""
     return f"{COPILOT_CONFIG['copilot_base_path']}/{storyteller_id}/knowledge_base.json"

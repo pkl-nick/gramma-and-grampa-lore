@@ -191,6 +191,9 @@ def listening_hints(storyteller: dict, question: str) -> dict:
     names = []
     for entry in reversed(remembered(load(storyteller["id"]))):
         names += [person["name"] for person in entry["memory"]["people"]] + entry["memory"]["places"]
-    names += [name for name in _CAPITALIZED.findall(storyteller["about"]) if name not in _NOT_NAMES]
+    # In a long talk every sentence starts with a capital, so names from the middle of one come first.
+    found = [(m.start() == 0 or bool(re.search(r"[.!?…\n]\s*$", storyteller["about"][:m.start()][-4:])), m[0])
+             for m in _CAPITALIZED.finditer(storyteller["about"])]
+    names += [name for _starts, name in sorted(found, key=lambda f: f[0]) if name not in _NOT_NAMES]
     return {"prompt": build_listening_prompt(question), "languages": storyteller["languages"],
             "spellings": list(dict.fromkeys(names))[:MAX_SPELLINGS]}

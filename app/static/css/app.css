@@ -380,6 +380,9 @@ a:focus-visible, button:focus-visible, .story:focus-visible {
 
 .editor textarea:focus { outline: 4px solid #1a5fd0; outline-offset: 1px; }
 
+/* A story that is waiting to be told again. */
+.open.again { margin-top: 1rem; border: 3px dashed #fff; }
+
 /* A line they break by hand stays broken. */
 #told p, .words p { white-space: pre-line; }
 
@@ -408,7 +411,7 @@ a:focus-visible, button:focus-visible, .story:focus-visible {
 
 /* ── Their Storybook ────────────────────────────────────────────────────── */
 
-.reading { padding-bottom: 8.5rem; }
+.reading { padding-bottom: 10rem; }
 
 .reading h1 {
   font-family: var(--serif);

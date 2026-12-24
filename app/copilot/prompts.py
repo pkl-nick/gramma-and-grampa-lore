@@ -101,6 +101,10 @@ def build_listening_prompt(question: str) -> str:
     return f"An older person telling a story from their own life, in answer to: {question}"
 
 
+def build_notes_listening_prompt(name: str) -> str:
+    return f"Family members talking about the life of their {name}: names, places, years and stories."
+
+
 # ============================================================
 # MEMORY EXTRACTION - one story in, notes and a summary out
 # ============================================================

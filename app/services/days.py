@@ -73,6 +73,19 @@ def _latest_edit(record: dict) -> dict:
     return (record.get("edits") or [{"text": "", "covers": []}])[-1]
 
 
+def _taken_out(record: dict) -> set:
+    """The ids of the recordings that are not part of the story any more."""
+    undone = record.get("undone", [])
+    return ({entry["id"] for kind, entry in undone if kind == "recording"}
+            | {r["id"] for kind, entry in undone if kind == "story" for r in entry["recordings"]})
+
+
+def can_bring_back(record: dict) -> bool:
+    """Whether the whole story was deleted, and nothing new has been told."""
+    undone = record.get("undone")
+    return bool(undone) and undone[-1][0] == "story" and not _next_undo(record)
+
+
 def _next_undo(record: dict) -> str:
     """What "undo" takes back: "edit", "recording", or "" when there is nothing."""
     covered = _latest_edit(record)["covers"]
@@ -106,7 +119,7 @@ def save_recording(storyteller_id: str, day: str, recording: dict, wav: bytes = 
         write_bytes(recording["audio"], wav, "audio/wav")
     with lock_for(storyteller_id):
         record = get_day(storyteller_id, day)
-        if wav is None and any(recording["id"] == entry.get("id") for _kind, entry in record.get("undone", [])):
+        if wav is None and recording["id"] in _taken_out(record):
             return record       # its words were completed after they had taken it out
         record["recordings"] = [r for r in record["recordings"] if r["id"] != recording["id"]] + [recording]
         record["recordings"].sort(key=lambda r: r["started"])
@@ -144,6 +157,24 @@ def undo(storyteller_id: str, day: str) -> dict:
         return _file(storyteller_id, record)
 
 
+def start_over(storyteller_id: str, day: str) -> dict:
+    """Take out the whole story, so the question can be answered again from the beginning.
+    Like everything they take out, it can be put back."""
+    with lock_for(storyteller_id):
+        record = get_day(storyteller_id, day)
+        if not _next_undo(record):
+            return record
+        whole = {"recordings": record["recordings"], "edits": record.get("edits", [])}
+        record.update(recordings=[], edits=[], undone=record.get("undone", []) + [["story", whole]])
+        knowledge.update_day(storyteller_id, day, memory=None, again=True)
+        return _file(storyteller_id, record)
+
+
+def to_tell_again(storyteller_id: str) -> list:
+    """The days whose story was taken out to be told again, and has not been yet."""
+    return [d for d in reversed(knowledge.load(storyteller_id)) if d.get("again") and not d["told"]]
+
+
 def put_back(storyteller_id: str, day: str) -> dict:
     """Undo the undo."""
     with lock_for(storyteller_id):
@@ -151,6 +182,9 @@ def put_back(storyteller_id: str, day: str) -> dict:
         if not record.get("undone"):
             return record
         kind, last = record["undone"].pop()
+        if kind == "story":
+            record.update(last)
+            return _file(storyteller_id, record)
         done = record.setdefault("edits" if kind == "edit" else "recordings", [])
         done.append(last)
         if kind == "recording":

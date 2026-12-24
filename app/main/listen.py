@@ -1,6 +1,6 @@
 """
 The live connection of the question page, at /<storyteller>/listen, or simply /listen on a site
-of their own.
+of their own. The admin page has one at /admin/<storyteller>/listen.
 
 The browser says which recording this is, then sends 16-bit mono 24 kHz audio as binary
 messages, and "done" when they tap the button. We answer with:
@@ -14,14 +14,17 @@ import json
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from ..services import recordings, storytellers
+from ..services import notes, recordings, storytellers
 
 # Words are gathered this long, so the page is not redrawn for every syllable.
 GATHER_SECONDS = 0.08
 
 
 async def listen(websocket: WebSocket) -> None:
-    storyteller_id = websocket.url.path.strip("/").split("/")[0].lower()
+    path = websocket.url.path.strip("/").lower().split("/")
+    if path[0] == "admin":
+        return await _listen_to_the_family(websocket, path[1] if len(path) > 1 else "")
+    storyteller_id = path[0]
     if storyteller_id == "listen":
         storyteller_id = storytellers.id_at(websocket.headers.get("host", ""))
     await websocket.accept()
@@ -33,6 +36,23 @@ async def listen(websocket: WebSocket) -> None:
             return await _say_saved(websocket, story)
         recording = await recordings.open_recording(*which)
         await _follow(websocket, recording)
+    except WebSocketDisconnect:
+        pass
+
+
+async def _listen_to_the_family(websocket: WebSocket, storyteller_id: str) -> None:
+    """The same, for the admin page: what they say goes into one of the boxes there."""
+    await websocket.accept()
+    try:
+        hello = json.loads(await websocket.receive_text())
+        field, recording_id = hello["field"], hello["recording"]
+        if (field not in notes.BETWEEN or not recordings.is_an_id(recording_id)
+                or not await asyncio.to_thread(storytellers.get, storyteller_id)):
+            return await websocket.close(1008)
+        saved = await asyncio.to_thread(recordings.notes_already_saved, storyteller_id, field, recording_id, hello["bytes"])
+        if saved is not None:
+            return await _say_saved(websocket, saved)
+        await _follow(websocket, await recordings.open_notes(storyteller_id, field, recording_id))
     except WebSocketDisconnect:
         pass
 

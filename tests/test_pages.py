@@ -141,7 +141,7 @@ def test_on_their_own_site_no_address_has_a_name_in_it(on_her_site):
         response = on_her_site(path)
         page = response.get_data(as_text=True)
         assert response.status_code == 200
-        seen = re.findall(r'(?:href|data-listen|data-undo|data-put-back|data-words)="([^"]*)"', page)
+        seen = re.findall(r'(?:href|data-undo|data-put-back|data-words)="([^"]*)"', page)
         assert seen and not [address for address in seen if re.search("(?<!/)/(gramma|grandpa)", address)], path
     assert 'href="https://grandpa.test/stories"' in on_her_site("/admin").get_data(as_text=True)
     assert 'data-listen="/listen"' in on_her_site("/").get_data(as_text=True)

@@ -5,6 +5,13 @@
   {% include "collage.html" %}
   <main>
     <h1>{{ storyteller.name }}'s Storybook</h1>
+    {% for entry in again %}
+      <a class="open again" style="--card: {{ CARD_COLORS[entry.card.chapter] }}"
+         href="{{ link('main.today', storyteller_id=storyteller.id, day=entry.day) }}">
+        <strong>{{ entry.card.question }}</strong>
+        <span>Ready for you to tell it again! Tap here.</span>
+      </a>
+    {% endfor %}
     {% if told %}
       <p class="help">Tap a story to read it again.</p>
       {% for entry in told %}
@@ -15,7 +22,7 @@
           <span>{{ entry.day | long_date }}</span>
         </a>
       {% endfor %}
-    {% else %}
+    {% elif not again %}
       <p class="help">Every story you tell will be kept here!</p>
     {% endif %}
   </main>

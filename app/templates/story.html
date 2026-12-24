@@ -20,9 +20,12 @@
     {% endif %}
     <h2>In your own words</h2>
     <div id="words" class="words">{% for paragraph in story | paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
-    {% if not told.unfinished %}
-    <div class="tools"><button id="fix-story" type="button" data-parts='{{ told.parts | tojson }}'>Fix the words</button></div>
-    {% endif %}
+    <div class="tools">
+      <button id="again" type="button" data-start-over="{{ link('main.start_over', storyteller_id=storyteller.id, day=entry.day) }}"
+              data-question="{{ link('main.today', storyteller_id=storyteller.id, day=entry.day) }}">Delete and tell it again</button>
+      {% if not told.unfinished %}<button id="fix-story" type="button" data-parts='{{ told.parts | tojson }}'>Fix the words</button>{% endif %}
+    </div>
+    <p id="trouble" class="help" role="status"></p>
   </main>
   {% with day = entry.day %}{% include "editor.html" %}{% endwith %}
   {% include "back.html" %}

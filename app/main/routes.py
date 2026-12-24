@@ -35,7 +35,7 @@ def _storyteller(storyteller_id: str) -> dict:
 def _told(record: dict) -> dict:
     """The story for the page to show, and what its script has to know to change it."""
     told = days.told_so_far(record)
-    return {"story": told.pop("story"), "told": told}
+    return {"story": told.pop("story"), "told": {**told, "put_back": days.can_bring_back(record)}}
 
 
 def _page(template: str, storyteller: dict, **shown) -> str:
@@ -79,7 +79,8 @@ def today(storyteller_id, day=""):
 @main.route("/<storyteller_id>/stories")
 def stories(storyteller_id):
     storyteller = _storyteller(storyteller_id)
-    return _page("stories.html", storyteller, told=days.told_stories(storyteller["id"]))
+    return _page("stories.html", storyteller, told=days.told_stories(storyteller["id"]),
+                 again=days.to_tell_again(storyteller["id"]))
 
 
 @main.route("/<storyteller_id>/stories/<day>")
@@ -114,6 +115,11 @@ def words(storyteller_id, day):
 @main.route("/<storyteller_id>/<day>/undo", methods=["POST"])
 def undo(storyteller_id, day):
     return _changed(storyteller_id, day, days.undo)
+
+
+@main.route("/<storyteller_id>/<day>/start-over", methods=["POST"])
+def start_over(storyteller_id, day):
+    return _changed(storyteller_id, day, days.start_over)
 
 
 @main.route("/<storyteller_id>/<day>/put-back", methods=["POST"])

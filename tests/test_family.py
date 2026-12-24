@@ -86,25 +86,76 @@ def test_you_can_pick_a_different_question(client, gramma, deck):
 
 def test_an_answered_question_cannot_be_swapped(client, tell):
     tell("2026-12-01", "It was winter.")
-    assert re.search(r'<button class="plain" hidden>Pick a different one', read(client, ADMIN))
+    page = read(client, ADMIN)
+    assert re.search(r'data-another="/admin/gramma/another" hidden>Pick a different one', page)
+    assert "Gramma has already answered this one, so it stays for today." in page
+    assert "Grandpa has already" not in page and re.search(r'data-another="/admin/grandpa/another">Pick', page)
+
+
+def test_an_emailed_question_says_why_it_stays(client, gramma):
+    days.today_for(gramma)
+    days.mark("gramma", "2026-12-01", sent={"email": "now"})
+    assert "already been emailed to Gramma" in read(client, ADMIN)
 
 
 # ── the daily email ─────────────────────────────────────────────────────────
-def test_the_trial_email_goes_to_you_and_does_not_count(client, monkeypatch):
-    assert "The daily email is off" in read(client, ADMIN)
+@pytest.fixture
+def sent(monkeypatch):
     monkeypatch.setitem(COPILOT_CONFIG, "gmail_address", "nick@gmail.test")
     monkeypatch.setitem(COPILOT_CONFIG, "gmail_app_password", "abcdefgh")
-    sent = []
-    monkeypatch.setattr(daily_question, "send_email", lambda person, record: sent.append(person["email"]))
-    assert client.post(f"{ADMIN}/gramma/trial").get_json() == {"message": "Sent to nick@gmail.test."}
-    assert sent == ["nick@gmail.test"] and "sent" not in days.get_day("gramma", "2026-12-01")
+    monkeypatch.setattr(daily_question, "_tests", {})
+    addresses = []
+    monkeypatch.setattr(daily_question, "send_email", lambda person, record: addresses.append(person["email"]))
+    return addresses
 
 
-def test_a_refused_password_is_explained(client, monkeypatch):
+def test_email(client, address):
+    return client.post(f"{ADMIN}/gramma/test-email", data={"email": address}).get_json()["message"]
+
+
+test_email.__test__ = False
+
+
+def test_a_test_email_goes_where_you_say_and_does_not_count(client, sent):
+    assert "Send a test email" in read(client, ADMIN)
+    assert test_email(client, " nick@home.test ") == "Sent to nick@home.test."
+    assert sent == ["nick@home.test"] and "sent" not in days.get_day("gramma", "2026-12-01")
+    assert storytellers.get("gramma")["email"] == ""
+
+
+@pytest.mark.parametrize("address", ["", "nick", "a@b.test, c@d.test", "a@b.test\nBcc: c@d.test"])
+def test_only_one_real_address_at_a_time(client, sent, address):
+    assert "Fill in an email address" in test_email(client, address) and not sent
+
+
+def test_there_is_an_end_to_the_test_emails(client, sent, monkeypatch):
+    monkeypatch.setattr(daily_question, "TESTS_A_DAY", 2)
+    messages = [test_email(client, "nick@home.test") for _ in range(3)]
+    assert len(sent) == 2 and "It did not go out" in messages[2]
+
+
+def test_a_refused_password_is_explained(client, sent, monkeypatch):
     def refuse(person, record):
         raise OSError("Username and Password not accepted")
     monkeypatch.setattr(daily_question, "send_email", refuse)
-    assert "Username and Password not accepted" in client.post(f"{ADMIN}/gramma/trial").get_json()["message"]
+    assert "Username and Password not accepted" in test_email(client, "nick@home.test")
+
+
+# ── helping them tell a story again ─────────────────────────────────────────
+def test_you_can_delete_a_story_for_them(client, tell, clock):
+    tell("2026-12-01", "It was winter.")
+    assert "Delete and tell it again" in read(client, ADMIN)
+    change = lambda what: client.post(f"{ADMIN}/gramma/stories/2026-12-01/{what}")
+    answer = change("start-over").get_json()
+    assert "waiting on the main page" in answer["message"] and answer["can_change"] and answer["why_not"] == ""
+    assert change("put-back").get_json()["message"] == "It's back."
+    clock("2026-12-05 10:00")
+    assert "at the top of My Storybook" in change("start-over").get_json()["message"]
+    tell("2026-12-01", "It was a cold winter.", "new")
+    assert "already told it again" in change("put-back").get_json()["message"]
+    assert days.story_of(days.get_day("gramma", "2026-12-01")) == "It was a cold winter."
+    assert change("eat").status_code == 404
+    assert client.post(f"{ADMIN}/gramma/stories/2020-01-01/start-over").status_code == 404
 
 
 # ── photos ──────────────────────────────────────────────────────────────────

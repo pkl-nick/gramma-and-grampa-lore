@@ -22,27 +22,189 @@
     setTimeout(() => waitForQuestions(section), 5000);
   };
 
-  document.querySelectorAll(".person").forEach(section => {
+  const showAnswer = (section, answer) => {
+    if (answer.question) section.querySelector("blockquote").textContent = answer.question;
+    if ("why_not" in answer) section.querySelector(".why-not").textContent = answer.why_not;
+    if ("can_change" in answer) section.querySelector("[data-another]").hidden = !answer.can_change;
+    if (answer.questions) showComingUp(section, answer.questions);
+    if (answer.writing) showComingUp(section, []);
     waitForQuestions(section);
-    section.querySelectorAll("form").forEach(form => form.addEventListener("submit", async event => {
+  };
+
+  /* Sends something, with a word about how it went. */
+  const tell = async (section, button, status, address, body) => {
+    button.disabled = true;
+    status.textContent = "One moment…";
+    try {
+      const answer = await post(address, body);
+      status.textContent = answer.message;
+      showAnswer(section, answer);
+      return true;
+    } catch (error) {
+      status.textContent = "That didn't work. Please try again.";
+      return false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  document.querySelectorAll(".person").forEach(section => {
+    const form = section.querySelector("form"), outcome = section.querySelector(".outcome");
+    const [another, test] = ["[data-another]", "[data-test-email]"].map(which => section.querySelector(which));
+    waitForQuestions(section);
+    form.addEventListener("submit", event => {
       event.preventDefault();
-      const button = form.querySelector("button"), status = form.querySelector("[role=status]");
-      button.disabled = true;
-      status.textContent = "One moment…";
+      tell(section, form.querySelector(".save"), form.querySelector(".saved"), form.action, new FormData(form));
+    });
+    another.addEventListener("click", () => tell(section, another, outcome, another.dataset.another, new FormData()));
+    if (test) test.addEventListener("click", () => {
+      const body = new FormData(), address = form.elements.email.value.trim();
+      if (address && !window.confirm(`Send today's question to ${address} right now?`)) return;
+      body.set("email", address);
+      tell(section, test, outcome, test.dataset.testEmail, body);
+    });
+    section.querySelectorAll(".talk").forEach(talk => listenTo(section, talk));
+    section.querySelectorAll("[data-story]").forEach(story => {
+      const buttons = [...story.querySelectorAll("button")];
+      buttons.forEach(button => button.addEventListener("click", async () => {
+        const deletes = button.dataset.to === "start-over", { name } = story.dataset;
+        if (deletes && !window.confirm(`Delete this story so ${name} can tell it again?`)) return;
+        const status = section.querySelector("[data-for=stories]");
+        if (await tell(section, button, status, story.dataset.story + button.dataset.to, new FormData())) {
+          buttons.forEach(other => { other.hidden = other === button; });
+        }
+      }));
+    });
+  });
+
+  // ── Talking instead of typing ────────────────────────────────────────────
+
+  let talking = null;           // one at a time, on the whole page
+
+  /* The same recorder as Gramma's and Grandpa's. The server keeps what is said as soon as it
+     is over, so nobody has to press Save after half an hour of talking. */
+  function listenTo(section, talk) {
+    const { Voice } = window;
+    const button = talk.querySelector(".microphone"), label = button.querySelector("span");
+    const undo = talk.querySelector(".undo"), live = talk.querySelector(".live"), status = talk.querySelector("[role=status]");
+    const box = section.querySelector(`[name=${talk.dataset.field}]`);
+    const words = new Voice.Words(live), invitation = label.textContent;
+    let state = "ready", since = 0, microphone = null, recording = null, before = null, saved = box.value;
+
+    const show = (next, message = "") => {
+      [state, since] = [talk.dataset.state = next, Date.now()];
+      label.textContent = { asking: "One moment…", listening: "I'm listening. Tap here when you're done.",
+                            saving: "Writing it down…" }[next] || (before === null ? invitation : "Tap here to add more");
+      button.disabled = next === "asking" || next === "saving";
+      live.hidden = next !== "listening" && next !== "saving";
+      undo.hidden = next !== "ready" || before === null;
+      status.textContent = message;
+      talking = next === "ready" ? null : talk;
+      document.querySelectorAll(".microphone").forEach(other => { if (other !== button) other.disabled = Boolean(talking); });
+    };
+
+    const closeMicrophone = () => {
+      if (microphone) microphone.close();
+      microphone = null;
+    };
+
+    const stop = () => {
+      closeMicrophone();
+      show("saving");
+      recording.finish();
+    };
+
+    const isSaved = now => {
+      closeMicrophone();
+      recording = null;
+      words.clear();
+      if (!now.added) return show("ready", "I didn't hear anything that time. Try again, a little closer!");
+      before = box.value;
+      // What they typed and did not save yet stays where it is.
+      const between = talk.dataset.field === "about" ? "\n\n" : "\n";
+      box.value = box.value === saved ? now.box : [box.value.trimEnd(), now.added].filter(Boolean).join(between);
+      saved = now.box;
+      box.scrollTop = box.scrollHeight;
+      show("ready", now.unfinished
+        ? "Got it, but the connection was bad and some words are missing. The sound is kept."
+        : "Got it! It's saved, and new questions are on their way. You can fix any words above and press Save.");
+      showComingUp(section, []);
+      setTimeout(() => waitForQuestions(section), 5000);
+    };
+
+    const start = async () => {
+      show("asking");
       try {
-        const answer = await post(form.action, new FormData(form));
-        status.textContent = answer.message;
-        if (answer.question) form.querySelector("blockquote").textContent = answer.question;
-        if (answer.can_change === false) button.hidden = true;
-        if (answer.questions) showComingUp(section, answer.questions);
-        if (answer.writing) showComingUp(section, []);
-        waitForQuestions(section);
+        microphone = await Voice.open(document.body.dataset.microphone, chunk => {
+          if (!recording) return;
+          recording.add(chunk);
+          button.style.setProperty("--voice", Voice.loudness(chunk));
+        }, () => { if (state === "listening") stop(); });
+      } catch (error) {
+        console.error(error);
+        return show("ready", {
+          NotAllowedError: "The microphone is turned off for this page. Allow it in the browser's settings for this site.",
+          NotFoundError: "There is no microphone on this device." }[error.name] || "The microphone didn't start. Please try again.");
+      }
+      words.clear();
+      recording = new Voice.Recording(talk.dataset.listen, { field: talk.dataset.field }, (from, passages) => {
+        const news = words.draw(from, passages);
+        if (news) live.scrollTop = live.scrollHeight;
+        return news;
+      }, isSaved);
+      show("listening", "Take your time, I'm all ears!");
+    };
+
+    button.addEventListener("click", () => {
+      if (Date.now() - since < 1000) return;        // a double tap
+      if (state === "listening") stop();
+      else if (state === "ready") start();
+    });
+
+    undo.addEventListener("click", async () => {
+      const body = new FormData();
+      body.set("field", talk.dataset.field);
+      body.set("text", before);
+      undo.disabled = true;
+      try {
+        await post(talk.dataset.notes, body);
+        [box.value, saved, before] = [before, before, null];
+        show("ready", "No problem! I took out the last part.");
       } catch (error) {
         status.textContent = "That didn't work. Please try again.";
       }
-      button.disabled = false;
-    }));
-  });
+      undo.disabled = false;
+    });
+
+    // Saved by hand: from here on, that is what the server has.
+    section.querySelector("form").addEventListener("submit", () => {
+      [saved, before] = [box.value.trim(), null];
+      if (state === "ready") show("ready");
+    });
+
+    setInterval(() => {
+      if (state === "listening") {
+        const troubled = recording.trouble || !recording.connected;
+        recording.troubleSince = troubled ? recording.troubleSince || Date.now() : 0;
+        const minutes = Math.floor((Date.now() - since) / 60000), quiet = Date.now() - (recording.wordsAt || since) > 8000;
+        status.textContent = troubled && Date.now() - recording.troubleSince > 3000
+          ? "Keep going! I can still hear you, and your words will catch up."
+          : !recording.wordsAt && quiet ? "I can't hear you yet. Try moving a little closer."
+          : `Take your time, I'm all ears!${minutes ? ` ${minutes} min so far.` : ""}`;
+      } else if (state === "saving" && Date.now() - since > 15000) {
+        status.textContent = "This is taking a little longer. Please leave this page open.";
+      }
+    }, 1000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden || state !== "listening") return;
+      const { length } = recording.chunks;          // a phone that was locked stops the microphone
+      microphone.resume();
+      setTimeout(() => { if (state === "listening" && recording.chunks.length === length) stop(); }, 2500);
+    });
+
+    window.addEventListener("beforeunload", event => { if (talking === talk) event.preventDefault(); });
+  }
 
   // ── Photos ───────────────────────────────────────────────────────────────
 

@@ -22,6 +22,7 @@ DEFAULTS = {
     "languages": ["en"],    # what they speak, as a hint for the live transcription
     "email": "",
     "phone": "",
+    "dictated": {},         # the family's own recordings about them (services/notes.py)
     "send_at": "09:00",     # when the day's question goes out, where they live
 }
 

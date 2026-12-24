@@ -84,7 +84,20 @@
     return [].map.call(element.querySelectorAll("p"), function (p) { return p.textContent; }).join("\n\n");
   };
 
-  // In the Storybook, where there is nothing but the story and a button.
+  // In the Storybook, where there is nothing but the story and two buttons.
+  var again = document.getElementById("again");
+  if (again) again.addEventListener("click", function () {
+    if (!window.confirm("Delete this story and tell it again? Your question will come right back up.")) return;
+    again.disabled = true;
+    window.changeStory(again.dataset.startOver).then(function () {
+      location.href = again.dataset.question;
+    }, function (error) {
+      console.error(error);
+      again.disabled = false;
+      document.getElementById("trouble").textContent = "That didn't work. Please try again.";
+    });
+  });
+
   var fix = document.getElementById("fix-story");
   if (fix) fix.addEventListener("click", function () {
     window.openEditor({

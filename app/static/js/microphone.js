@@ -1,4 +1,4 @@
-/* Runs on the browser's audio thread and passes the microphone's samples to today.js. */
+/* Runs on the browser's audio thread and passes the microphone's samples to voice.js. */
 class Microphone extends AudioWorkletProcessor {
   constructor() {
     super();

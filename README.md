@@ -26,7 +26,7 @@ Open <http://localhost:8000> for their pages and <http://localhost:8000/admin> f
 ## How it works
 
 1. **The question.** Each day has one card. Gramma's cards are written for her from everything she has told so far, your notes, and what is still missing from her timeline. Until there are stories to build on, she gets the starter cards in `app/copilot/prompts.py`.
-2. **The story.** The browser sends the sound over a WebSocket to `gpt-live-transcribe`, and the words come back while she talks. The browser keeps the whole recording until the server says it is saved, so a dropped connection or a restart costs nothing. After three quiet minutes a story saves itself. **Undo the last part** takes out what they said last, **Fix the words** opens the text to put a name right, and **I'd rather type** is for a day without talking. What they take out or change is kept, and can be put back.
+2. **The story.** The browser sends the sound over a WebSocket to `gpt-live-transcribe`, and the words come back while she talks. The browser keeps the whole recording until the server says it is saved, so a dropped connection or a restart costs nothing. After three quiet minutes a story saves itself. **Undo the last part** takes out what they said last, **Fix the words** opens the text to put a name right, and **I'd rather type** is for a day without talking. **Delete and tell it again**, on a story in the Storybook or on the admin page, brings its question back so it can be told from the beginning; until then it waits at the top of the Storybook. What they take out or change is kept, and can be put back.
 3. **The notes.** A minute after a story, `gpt-6.1-terra` writes its title and summary and notes the people, places, dates and turning points.
 4. **The next questions.** `gpt-6-luna` picks the earlier stories worth going back to, and `gpt-6.2-sol` writes the coming cards. Some go deeper, some open something new.
 5. **The chat.** `gpt-6.1-terra` answers the family from the stories of whoever is asked, with links to them. It reads all of them while they fit; after about a month of long stories it first picks the ones that matter to the question. The two apps share one storage account, so either address can ask either of them. Nothing said in the chat is kept.
@@ -127,9 +127,10 @@ It is at `/admin` on both sites, and it is the same page: the photos and notes a
 
 - **Photos.** Pick as many as you like at once and keep the page open while they go up. If the connection drops, it tries again by itself, and after a while offers to carry on. A photo that is already there is skipped, so you can pick a whole album again and only the new ones are added. Photos are made small on your phone first, which also leaves out where they were taken. Add iPhone photos from the iPhone itself: most Windows browsers cannot open its HEIC files. The ones from the last week come by first, then the others in a different order every day.
 - **Born in.** Turns "when I was nine" into a place on the timeline and shows which years are still empty.
-- **What you know.** Seeds the questions, and gets names spelled right when they say them. A question may repeat something you wrote, so leave out secrets.
+- **What you know.** Type it, or tap the button and talk: what you say is saved by itself when you stop, up to two hours at a time. Seeds the questions, and gets names spelled right when they say them. A question may repeat something you wrote, so leave out secrets.
 - **Never ask about.** One subject per line.
 - **Today's question.** You can pick a different one until it has been emailed or answered.
+- **Stories.** Everything told so far, with a button to delete one so it can be told again.
 - **Coming up.** The next cards.
 - **Timeline.** Everything their stories have filled in, by decade, with a link to each story.
 
@@ -139,7 +140,7 @@ It comes from your own Gmail, so they see your name and a reply reaches you.
 
 1. Turn on 2-Step Verification for your Google account, then make an app password at <https://myaccount.google.com/apppasswords> ([Google's instructions](https://support.google.com/accounts/answer/185833)).
 2. In the Azure portal, open each app's **Settings > Environment variables** and add `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` and `SENDER_NAME` (the name they know you by).
-3. On your page, fill in their email address and the time (Mountain Time, where they live; the `TIMEZONE` setting changes it), then press **Email it to me first** to see what they will get.
+3. On your page, fill in their email address and the time (Mountain Time, where they live; the `TIMEZONE` setting changes it), then press **Send a test email** to see what they will get. It goes to whatever address is in the box, right away, and does not count as the day's email.
 
 It goes out at that time where they live, up to six hours late if the app was down, and not at all on a day they have already told their story. The button in it opens that day's question. If they open it days later, it still does, until that question has been answered.
 

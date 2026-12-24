@@ -107,3 +107,34 @@ def test_words_completed_later_do_not_bring_back_what_they_took_out(client, tell
 def test_what_makes_no_sense_is_refused(client, tell, address, sent, status):
     tell(DAY, "It was winter.")
     assert client.post(address, json=sent).status_code == status
+
+
+# ── deleting a story to tell it again ───────────────────────────────────────
+def test_a_story_from_any_day_can_be_told_again(client, tell, clock):
+    tell(DAY, "One.", "one")
+    fix(client, "ONE.", "one")
+    tell(DAY, "Two.", "two")
+    knowledge.update_day("gramma", DAY, memory={**notes("The old title"), "read": "x"})
+    clock("2026-12-09 10:00")
+    story_page = client.get(f"/gramma/stories/{DAY}").get_data(as_text=True)
+    assert "Delete and tell it again" in story_page and f'data-question="/gramma/{DAY}"' in story_page
+    assert send(client, "start-over")["story"] == "" and days.told_stories("gramma") == []
+    question = days.get_day("gramma", DAY)["card"]["question"].replace("'", "&#39;")
+    storybook = client.get("/gramma/stories").get_data(as_text=True)
+    assert "Ready for you to tell it again" in storybook and question in storybook and f'href="/gramma/{DAY}"' in storybook
+    page = client.get(f"/gramma/{DAY}").get_data(as_text=True)
+    assert f'data-day="{DAY}"' in page and 'data-state="ready"' in page and '"put_back": true' in page
+    days.save_recording("gramma", DAY, {"id": "new", "started": "2026-12-09", "seconds": 1.0, "text": "Better.", "complete": True}, wav=b"")
+    assert [d["day"] for d in days.told_stories("gramma")] == [DAY] and days.to_tell_again("gramma") == []
+    assert "The old title" not in client.get("/gramma/stories").get_data(as_text=True)
+
+
+def test_a_deleted_story_comes_back_whole(client, tell):
+    tell(DAY, "One.", "one", wav=b"sound")
+    fix(client, "ONE.", "one")
+    tell(DAY, "Two.", "two")
+    send(client, "start-over")
+    send(client, "start-over")      # a second tap does no harm
+    days.save_recording("gramma", DAY, {"id": "one", "started": "", "seconds": 1.0, "text": "late", "complete": True})
+    assert send(client, "put-back")["story"] == "ONE.\n\nTwo."
+    assert send(client, "undo")["story"] == "ONE."

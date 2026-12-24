@@ -2,9 +2,7 @@
   Today's question: one button, their voice in, their words on the screen.
 
   Two rules shape this file.
-  - A story is never lost. Every sound stays in this page until the server says the story
-    is saved. When the connection drops we keep recording, connect again, and send
-    whatever the server does not have yet.
+  - A story is never lost. See voice.js, which does the listening.
   - There is nothing to learn. One big button does the talking, it always says what it will
     do, and a second tap by accident does nothing. The two small ones under it are for
     second thoughts, and whatever they do can be taken back.
@@ -13,10 +11,6 @@
 */
 (function () {
   "use strict";
-
-  var RATE = 24000;               // what the transcription takes: 16-bit mono, 24 kHz
-  var CHUNK = 2400;               // sent every tenth of a second
-  var CHUNK_BYTES = CHUNK * 2;
 
   var page = document.body;
   var button = document.getElementById("talk");
@@ -31,8 +25,9 @@
 
   var microphone = null;
   var recording = null;
+  var words = new window.Voice.Words(live);
   var story = JSON.parse(page.dataset.told);    // what days.told_so_far says about it
-  var canPutBack = false;         // they have just undone something
+  var canPutBack = story.put_back;  // they have just undone something, or deleted the story
   var fixNext = false;            // they stopped talking to fix the words
 
 
@@ -104,13 +99,13 @@
     setTimeout(function () {
       if (state === "asking") say("If a box pops up, tap “Allow”.");
     }, 700);
-    openMicrophone(hear).then(function (opened) {
+    window.Voice.open(page.dataset.microphone, hear, function () {
+      if (state === "listening") stop();
+    }).then(function (opened) {
       microphone = opened;
-      recording = new Recording();
-      live.textContent = "";
-      spans = [];
+      words.clear();
+      recording = new window.Voice.Recording(page.dataset.listen, { day: page.dataset.day }, draw, saved);
       show("listening", LISTENING);
-      keepAwake();
     }, function (error) {
       console.error(error);
       show("blocked", {
@@ -125,6 +120,27 @@
     show("saving");
     closeMicrophone();
     recording.finish();
+  }
+
+  function closeMicrophone() {
+    if (microphone) microphone.close();
+    microphone = null;
+  }
+
+  function hear(chunk) {
+    if (!recording) return;
+    recording.add(chunk);
+    // The ring around the microphone grows with their voice, so they can see it works.
+    button.style.setProperty("--voice", window.Voice.loudness(chunk));
+  }
+
+  function draw(from, passages) {
+    var news = words.draw(from, passages);
+    if (news) {
+      hint.hidden = true;
+      box.scrollTop = box.scrollHeight;
+    }
+    return news;
   }
 
   function saved(now) {
@@ -144,7 +160,8 @@
   /* Shows the story as it is now. */
   function tellAgain(now, message) {
     story = now;
-    live.textContent = told.textContent = "";
+    words.clear();
+    told.textContent = "";
     hint.hidden = Boolean(now.story);
     if (now.story) {
       now.story.split("\n\n").forEach(function (paragraph) {
@@ -186,215 +203,18 @@
   });
 
   function fix() {
-    var words = window.wordsIn(told), before = state;
+    var text = window.wordsIn(told), before = state;
     show("editing");
     window.openEditor({
-      text: words, parts: story.parts,
-      title: words ? "Fix the words" : "Type your story",
-      help: words ? "Tap a word to change it. Then tap Save." : document.querySelector(".card").textContent
+      text: text, parts: story.parts,
+      title: text ? "Fix the words" : "Type your story",
+      help: text ? "Tap a word to change it. Then tap Save." : document.querySelector(".card").textContent
     }, function (now) {
       canPutBack = false;
-      tellAgain(now, now.story ? (words ? CHANGED : THANK_YOU) : "");
+      tellAgain(now, now.story ? (text ? CHANGED : THANK_YOU) : "");
     }, function () {
       show(before, before === "saved" ? THANK_YOU : "");
     });
-  }
-
-
-  // ── The microphone ───────────────────────────────────────────────────────
-
-  function openMicrophone(onChunk) {
-    var Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return Promise.reject({ name: "NotSupportedError" });
-    }
-    // Made inside the tap itself, or an iPad keeps it silent.
-    var context = makeContext(Context);
-    var stream, source;
-    return navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, noiseSuppression: true, autoGainControl: true }
-    }).then(function (allowed) {
-      stream = allowed;
-      try {
-        source = context.createMediaStreamSource(stream);
-      } catch (e) {               // Firefox only takes the microphone's own rate
-        context.close();
-        context = new Context();
-        source = context.createMediaStreamSource(stream);
-      }
-      stream.getAudioTracks()[0].onended = function () {
-        if (state === "listening") stop();    // unplugged, or taken by a phone call
-      };
-      return Promise.all([context.resume(), context.audioWorklet &&
-                          context.audioWorklet.addModule(page.dataset.microphone)]);
-    }).then(function () {
-      var toChunks = chunker(context.sampleRate, onChunk);
-      var tap;
-      if (context.audioWorklet) {
-        tap = new AudioWorkletNode(context, "microphone");
-        tap.port.onmessage = function (event) { toChunks(event.data); };
-      } else {
-        tap = context.createScriptProcessor(4096, 1, 1);
-        tap.onaudioprocess = function (event) { toChunks(event.inputBuffer.getChannelData(0)); };
-      }
-      source.connect(tap);
-      tap.connect(context.destination);       // silent, but without it some browsers stop
-      return { context: context, tap: tap, stream: stream };
-    }).catch(function (error) {
-      if (stream) stream.getTracks().forEach(function (track) { track.stop(); });
-      context.close();
-      throw error;
-    });
-  }
-
-  function makeContext(Context) {
-    try { return new Context({ sampleRate: RATE }); } catch (e) { return new Context(); }
-  }
-
-  function closeMicrophone() {
-    if (!microphone) return;
-    microphone.stream.getTracks().forEach(function (track) { track.stop(); });
-    microphone.context.close();
-    microphone = null;
-    if (wakeLock) wakeLock.release();
-    wakeLock = null;
-  }
-
-  /* Turns samples at any rate into 16-bit chunks at 24 kHz. Each new sample is the
-     average of the stretch of old ones it covers. */
-  function chunker(rate, onChunk) {
-    var step = rate / RATE, sum = 0, covered = 0;
-    var chunk = new Int16Array(CHUNK), filled = 0;
-    return function (samples) {
-      for (var i = 0; i < samples.length; i++) {
-        var rest = 1;
-        while (rest >= step - covered) {
-          var part = step - covered;
-          var value = Math.max(-1, Math.min(1, (sum + samples[i] * part) / step));
-          chunk[filled++] = value * 32767;
-          if (filled === CHUNK) {
-            onChunk(chunk);
-            chunk = new Int16Array(CHUNK);
-            filled = 0;
-          }
-          rest -= part;
-          sum = covered = 0;
-        }
-        sum += samples[i] * rest;
-        covered += rest;
-      }
-    };
-  }
-
-  function hear(chunk) {
-    if (!recording) return;
-    recording.add(chunk);
-    // The ring around the microphone grows with their voice, so they can see it works.
-    var sum = 0;
-    for (var i = 0; i < CHUNK; i++) sum += chunk[i] * chunk[i];
-    button.style.setProperty("--voice", Math.min(1, Math.sqrt(sum / CHUNK) / 5000).toFixed(2));
-  }
-
-
-  // ── The recording, and the connection that may come and go ───────────────
-
-  function Recording() {
-    this.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    this.chunks = [];
-    this.sent = 0;                    // chunks the server has
-    this.connected = this.trouble = this.finished = this.over = false;
-    this.troubleSince = this.wordsAt = 0;
-    this.connect();
-  }
-
-  Recording.prototype.connect = function () {
-    var self = this;
-    var socket = this.socket = new WebSocket(location.origin.replace("http", "ws") + page.dataset.listen);
-    socket.onopen = function () {
-      socket.send(JSON.stringify({ day: page.dataset.day, recording: self.id,
-                                   bytes: self.chunks.length * CHUNK_BYTES }));
-    };
-    socket.onmessage = function (event) { self.receive(JSON.parse(event.data)); };
-    socket.onclose = function () {
-      self.connected = false;
-      if (!self.over) setTimeout(function () { self.connect(); }, 1000);
-    };
-  };
-
-  Recording.prototype.receive = function (message) {
-    if (message.type === "ready") {
-      this.connected = true;
-      this.sent = message.received / CHUNK_BYTES;
-      this.flush();
-    } else if (message.type === "words") {
-      this.trouble = message.trouble;
-      if (draw(message.from, message.passages)) this.wordsAt = Date.now();
-    } else if (message.type === "saved") {
-      this.over = true;
-      this.socket.close();
-      saved(message);
-    }
-  };
-
-  Recording.prototype.add = function (chunk) {
-    this.chunks.push(chunk);
-    this.flush();
-  };
-
-  Recording.prototype.finish = function () {
-    this.finished = true;
-    this.flush();
-  };
-
-  Recording.prototype.flush = function () {
-    if (!this.connected) return;
-    while (this.sent < this.chunks.length) this.socket.send(this.chunks[this.sent++]);
-    if (this.finished) this.socket.send("done");
-  };
-
-
-  // ── Their words ──────────────────────────────────────────────────────────
-
-  var spans = [];                     // one for each passage
-
-  /* Shows the passages from `from` on. Returns whether any words are new. */
-  function draw(from, passages) {
-    var news = false;
-    passages.forEach(function (passage, n) {
-      var span = spans[from + n];
-      if (!span || span.paragraph !== passage.paragraph) {
-        spans.splice(from + n).forEach(takeAway);
-        span = document.createElement("span");
-        span.paragraph = passage.paragraph;
-        var paragraph = live.lastElementChild;
-        if (!paragraph || passage.paragraph) paragraph = live.appendChild(document.createElement("p"));
-        paragraph.appendChild(document.createTextNode(" "));
-        spans.push(paragraph.appendChild(span));
-      }
-      var shown = span.textContent;
-      if (passage.text !== shown) {
-        news = true;
-        if (passage.text.indexOf(shown) === 0) {
-          var fresh = span.appendChild(document.createElement("span"));
-          fresh.className = "fresh";
-          fresh.textContent = passage.text.slice(shown.length);
-        } else {
-          span.textContent = passage.text;
-        }
-      }
-      span.className = passage.final ? "final" : "";
-    });
-    if (news) {
-      hint.hidden = true;
-      box.scrollTop = box.scrollHeight;
-    }
-    return news;
-  }
-
-  function takeAway(span) {
-    var paragraph = span.parentNode;
-    paragraph.removeChild(span);
-    if (!paragraph.firstElementChild) live.removeChild(paragraph);
   }
 
 
@@ -433,8 +253,7 @@
     } else if (state === "listening") {
       // The iPad was locked or showed another app, which stops the microphone.
       var before = recording.chunks.length;
-      if (microphone) microphone.context.resume();
-      keepAwake();
+      if (microphone) microphone.resume();
       setTimeout(function () {
         if (state === "listening" && recording.chunks.length === before) stop();
       }, 2500);
@@ -447,14 +266,5 @@
     if (event.persisted) location.reload();   // brought back by the "back" button
   });
 
-  var wakeLock = null;
-
-  /* Keeps the screen on while they talk, where the browser can. */
-  function keepAwake() {
-    if (!navigator.wakeLock) return;
-    navigator.wakeLock.request("screen").then(function (lock) { wakeLock = lock; }, function () {});
-  }
-
-
-  show(page.dataset.state, page.dataset.state === "saved" ? THANK_YOU : "");
+  show(page.dataset.state, page.dataset.state === "saved" ? THANK_YOU : canPutBack ? "All clear! Tell it again whenever you're ready." : "");
 })();

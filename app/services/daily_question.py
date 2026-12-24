@@ -29,7 +29,11 @@ LATEST_HOURS = 6
 TRY_AGAIN = 15 * 60
 
 _templates = Environment(loader=PackageLoader("app"), autoescape=True)
+# The most test emails in a day.
+TESTS_A_DAY = 30
+
 _try_again_at = {}
+_tests = {}         # day -> how many test emails went out
 _started = False
 
 
@@ -69,11 +73,14 @@ def text_configured() -> bool:
     return all(COPILOT_CONFIG[name] for name in ("twilio_account_sid", "twilio_auth_token", "twilio_from"))
 
 
-def send_trial(storyteller: dict) -> str:
-    """Today's email, but to yourself. It does not count as theirs. Returns the address."""
-    record = days.today_for(storyteller)
-    send_email({**storyteller, "email": COPILOT_CONFIG["gmail_address"]}, record)
-    return COPILOT_CONFIG["gmail_address"]
+def send_test(storyteller: dict, address: str) -> None:
+    """Today's email, right now, to any address. It does not count as theirs. The admin page
+    is open to anyone, so there is an end to how many go out from your Gmail in a day."""
+    today = date.today()
+    if _tests.get(today, 0) >= TESTS_A_DAY:
+        raise RuntimeError(f"That was {TESTS_A_DAY} tests today, which is the most it sends")
+    send_email({**storyteller, "email": address}, days.today_for(storyteller))
+    _tests[today] = _tests.get(today, 0) + 1
 
 
 def send_email(storyteller: dict, record: dict) -> None:
