@@ -120,16 +120,17 @@ def change_story(storyteller_id, day, change):
                    f"Deleted. {person['name']} can tell it again: the question is waiting {where}.")
 
 
-@family.route("/<storyteller_id>/test-email", methods=["POST"])
-def test_email(storyteller_id):
+@family.route("/<storyteller_id>/send-now", methods=["POST"])
+def send_now(storyteller_id):
     person, address = _storyteller(storyteller_id), request.form["email"].strip()
     if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", address):
         return jsonify(message="Fill in an email address above first.")
     try:
-        daily_question.send_test(person, address)
-        return jsonify(message=f"Sent to {address}.")
+        counted = daily_question.send_now(person, address)
     except Exception as e:  # noqa: BLE001 - the reason is what you need to see here
         return jsonify(message=f"It did not go out: {type(e).__name__}: {e}")
+    return jsonify(**_question(person), next=_next(person), message=f"Sent to {address}." if counted else
+                   f"Sent to {address}, as a test: it is not the address saved for {person['name']}.")
 
 
 # ── photos ──────────────────────────────────────────────────────────────────

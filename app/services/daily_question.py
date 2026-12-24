@@ -29,11 +29,11 @@ LATEST_HOURS = 6
 TRY_AGAIN = 15 * 60
 
 _templates = Environment(loader=PackageLoader("app"), autoescape=True)
-# The most test emails in a day.
-TESTS_A_DAY = 30
+# The most emails sent by hand in a day.
+BY_HAND_A_DAY = 30
 
 _try_again_at = {}
-_tests = {}         # day -> how many test emails went out
+_by_hand = {}       # day -> how many of those went out
 _started = False
 
 
@@ -73,14 +73,26 @@ def text_configured() -> bool:
     return all(COPILOT_CONFIG[name] for name in ("twilio_account_sid", "twilio_auth_token", "twilio_from"))
 
 
-def send_test(storyteller: dict, address: str) -> None:
-    """Today's email, right now, to any address. It does not count as theirs. The admin page
-    is open to anyone, so there is an end to how many go out from your Gmail in a day."""
+def send_now(storyteller: dict, address: str) -> bool:
+    """The current question, right now. To their own saved address it is the real thing, and
+    counts as sent; to any other address it is a test. Returns whether it counted. The admin
+    page is open to anyone, so there is an end to how many go out from your Gmail in a day."""
     today = date.today()
-    if _tests.get(today, 0) >= TESTS_A_DAY:
-        raise RuntimeError(f"That was {TESTS_A_DAY} tests today, which is the most it sends")
-    send_email({**storyteller, "email": address}, days.today_for(storyteller))
-    _tests[today] = _tests.get(today, 0) + 1
+    if _by_hand.get(today, 0) >= BY_HAND_A_DAY:
+        raise RuntimeError(f"That was {BY_HAND_A_DAY} emails by hand today, which is the most it sends")
+    record = days.today_for(storyteller)
+    send_email({**storyteller, "email": address}, record)
+    _by_hand[today] = _by_hand.get(today, 0) + 1
+    if address.lower() != storyteller["email"].lower():
+        return False
+    _mark_sent(storyteller, record, "email")
+    return True
+
+
+def _mark_sent(storyteller: dict, record: dict, way: str) -> None:
+    now = storytellers.now_for(storyteller).isoformat(timespec="seconds")
+    record["sent"] = {**record.get("sent", {}), way: now}
+    days.mark(storyteller["id"], record["day"], sent=record["sent"])
 
 
 def send_email(storyteller: dict, record: dict) -> None:
@@ -146,9 +158,7 @@ def send_due() -> None:
                 print(f"[daily-question] could not reach {storyteller['id']} by {way}, trying again in "
                       f"{TRY_AGAIN // 60} minutes: {type(e).__name__}: {e}")
                 continue
-            now = storytellers.now_for(storyteller).isoformat(timespec="seconds")
-            record["sent"] = {**record.get("sent", {}), way: now}
-            days.mark(storyteller["id"], record["day"], sent=record["sent"])
+            _mark_sent(storyteller, record, way)
             print(f"[daily-question] sent to {storyteller['id']} by {way}")
         catch_up.soon(storyteller["id"])    # a card was drawn, so the deck may need new ones
 

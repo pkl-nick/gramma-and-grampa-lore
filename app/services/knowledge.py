@@ -64,6 +64,14 @@ def update_day(storyteller_id: str, day: str, **changes) -> None:
         write_json(knowledge_base_path(storyteller_id), {"days": days})
 
 
+def move_day(storyteller_id: str, day: str, to: str) -> None:
+    """The question of one day is asked on another. What the family passed on stays with it."""
+    with lock_for(storyteller_id):
+        days = load(storyteller_id)
+        next(d for d in days if d["day"] == day)["day"] = to
+        write_json(knowledge_base_path(storyteller_id), {"days": sorted(days, key=lambda d: d["day"])})
+
+
 def fingerprint(story: str) -> str:
     return hashlib.sha256(story.encode("utf-8")).hexdigest()[:16] if story else ""
 

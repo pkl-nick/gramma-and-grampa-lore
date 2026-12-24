@@ -103,34 +103,45 @@ def test_an_emailed_question_says_why_it_stays(client, gramma):
 def sent(monkeypatch):
     monkeypatch.setitem(COPILOT_CONFIG, "gmail_address", "nick@gmail.test")
     monkeypatch.setitem(COPILOT_CONFIG, "gmail_app_password", "abcdefgh")
-    monkeypatch.setattr(daily_question, "_tests", {})
+    monkeypatch.setattr(daily_question, "_by_hand", {})
     addresses = []
     monkeypatch.setattr(daily_question, "send_email", lambda person, record: addresses.append(person["email"]))
     return addresses
 
 
-def test_email(client, address):
-    return client.post(f"{ADMIN}/gramma/test-email", data={"email": address}).get_json()["message"]
-
-
-test_email.__test__ = False
+def send_now(client, address):
+    return client.post(f"{ADMIN}/gramma/send-now", data={"email": address}).get_json()["message"]
 
 
 def test_a_test_email_goes_where_you_say_and_does_not_count(client, sent):
-    assert "Send a test email" in read(client, ADMIN)
-    assert test_email(client, " nick@home.test ") == "Sent to nick@home.test."
+    assert "Send the email now" in read(client, ADMIN)
+    assert send_now(client, " nick@home.test ") == "Sent to nick@home.test, as a test: it is not the address saved for Gramma."
     assert sent == ["nick@home.test"] and "sent" not in days.get_day("gramma", "2026-12-01")
     assert storytellers.get("gramma")["email"] == ""
 
 
 @pytest.mark.parametrize("address", ["", "nick", "a@b.test, c@d.test", "a@b.test\nBcc: c@d.test"])
 def test_only_one_real_address_at_a_time(client, sent, address):
-    assert "Fill in an email address" in test_email(client, address) and not sent
+    assert "Fill in an email address" in send_now(client, address) and not sent
 
 
-def test_there_is_an_end_to_the_test_emails(client, sent, monkeypatch):
-    monkeypatch.setattr(daily_question, "TESTS_A_DAY", 2)
-    messages = [test_email(client, "nick@home.test") for _ in range(3)]
+def test_to_their_own_address_it_is_the_real_one(client, sent, clock, monkeypatch):
+    storytellers.save({**storytellers.get("gramma"), "email": "Gramma@home.test"})
+    answer = client.post(f"{ADMIN}/gramma/send-now", data={"email": "gramma@home.test"}).get_json()
+    assert answer["message"] == "Sent to gramma@home.test." and not answer["can_change"]
+    assert "Wednesday, December 2" in answer["next"] and "email" in days.get_day("gramma", "2026-12-01")["sent"]
+    monkeypatch.setitem(storytellers.DEFAULTS, "send_at", "10:00")
+    daily_question.send_due()
+    assert sent == ["gramma@home.test"]                 # not a second time today
+    first = days.get_day("gramma", "2026-12-01")["card"]["question"]
+    clock("2026-12-02 10:00")
+    daily_question.send_due()
+    assert days.get_day("gramma", "2026-12-02")["card"]["question"] != first
+
+
+def test_there_is_an_end_to_the_emails_by_hand(client, sent, monkeypatch):
+    monkeypatch.setattr(daily_question, "BY_HAND_A_DAY", 2)
+    messages = [send_now(client, "nick@home.test") for _ in range(3)]
     assert len(sent) == 2 and "It did not go out" in messages[2]
 
 
@@ -138,7 +149,7 @@ def test_a_refused_password_is_explained(client, sent, monkeypatch):
     def refuse(person, record):
         raise OSError("Username and Password not accepted")
     monkeypatch.setattr(daily_question, "send_email", refuse)
-    assert "Username and Password not accepted" in test_email(client, "nick@home.test")
+    assert "Username and Password not accepted" in send_now(client, "nick@home.test")
 
 
 # ── helping them tell a story again ─────────────────────────────────────────

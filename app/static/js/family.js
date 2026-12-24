@@ -51,18 +51,18 @@
 
   document.querySelectorAll(".person").forEach(section => {
     const form = section.querySelector("form"), outcome = section.querySelector(".outcome");
-    const [another, test] = ["[data-another]", "[data-test-email]"].map(which => section.querySelector(which));
+    const [another, sendNow] = ["[data-another]", "[data-send-now]"].map(which => section.querySelector(which));
     waitForQuestions(section);
     form.addEventListener("submit", event => {
       event.preventDefault();
       tell(section, form.querySelector(".save"), form.querySelector(".saved"), form.action, new FormData(form));
     });
     another.addEventListener("click", () => tell(section, another, outcome, another.dataset.another, new FormData()));
-    if (test) test.addEventListener("click", () => {
+    if (sendNow) sendNow.addEventListener("click", () => {
       const body = new FormData(), address = form.elements.email.value.trim();
       if (address && !window.confirm(`Send the current question to ${address} right now?`)) return;
       body.set("email", address);
-      tell(section, test, outcome, test.dataset.testEmail, body);
+      tell(section, sendNow, outcome, sendNow.dataset.sendNow, body);
     });
     section.querySelectorAll(".talk").forEach(talk => listenTo(section, talk));
     section.querySelectorAll("[data-story]").forEach(story => {

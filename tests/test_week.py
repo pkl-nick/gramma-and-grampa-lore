@@ -86,3 +86,25 @@ def test_it_starts_out_at_three():
     import re
     from pathlib import Path
     assert re.search(r'"per_week": 3,', Path(storytellers.__file__).read_text(encoding="utf-8"))
+
+
+def test_the_question_you_see_and_pick_is_the_one_that_goes_out(three, clock, no_catch_up, monkeypatch):
+    for name in ("gmail_address", "gmail_app_password"):
+        monkeypatch.setitem(days.COPILOT_CONFIG, name, "x")
+    sent = []
+    monkeypatch.setattr(daily_question, "send_email", lambda someone, record: sent.append((record["day"], record["card"]["question"])))
+    off, on = next((a, b) for (a, new), (b, then) in zip(the_days(three), the_days(three)[1:]) if not new and then)
+    clock(f"{off} 15:00")
+    first = days.today_for(three)["card"]["question"]
+    picked = days.change_question(three)["card"]["question"]
+    assert picked != first
+    clock(f"{on} 09:01")
+    daily_question.send_due()
+    assert sent == [(on.isoformat(), picked)]
+    [entry] = knowledge.load("gramma")
+    assert entry["day"] == on.isoformat() and entry["passed"] == [first] and days.get_day("gramma", off.isoformat()) is None
+    later = next(day for day, new in the_days(three) if new and day > on)
+    clock(f"{later} 09:01")
+    daily_question.send_due()
+    assert sent[1][0] == later.isoformat() and sent[1][1] != picked        # it went out, so it is not asked twice
+    assert len(knowledge.load("gramma")) == 2

@@ -140,7 +140,7 @@ It comes from your own Gmail, so they see your name and a reply reaches you.
 
 1. Turn on 2-Step Verification for your Google account, then make an app password at <https://myaccount.google.com/apppasswords> ([Google's instructions](https://support.google.com/accounts/answer/185833)).
 2. In the Azure portal, open each app's **Settings > Environment variables** and add `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` and `SENDER_NAME` (the name they know you by).
-3. On your page, fill in their email address and the time (Mountain Time, where they live; the `TIMEZONE` setting changes it), then press **Send a test email** to see what they will get. It goes to whatever address is in the box, right away, and does not count as theirs. **Questions a week** is how many days get one, from 1 to 7; the page shows when the next one goes out.
+3. On your page, fill in their email address and the time (Mountain Time, where they live; the `TIMEZONE` setting changes it), then **Save**. **Send the email now** sends the current question right away: to the address you saved it is the real one, and to any other address in the box it is a test that does not count. **Questions a week** is how many days get one, from 1 to 7; the page shows when the next one goes out.
 
 It goes out at that time where they live, up to six hours late if the app was down, and not at all on a day they have already told their story. The button in it opens that day's question. If they open it days later, it still does, until that question has been answered.
 

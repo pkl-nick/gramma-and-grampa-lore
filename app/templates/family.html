@@ -69,7 +69,7 @@
       <blockquote>{{ person.question }}</blockquote>
       <div class="actions">
         <button type="button" class="plain" data-another="{{ url_for('family.another', storyteller_id=person.id) }}"{{ " hidden" if not person.can_change }}>Pick a different one</button>
-        {% if sends_email %}<button type="button" class="plain" data-test-email="{{ url_for('family.test_email', storyteller_id=person.id) }}">Send a test email</button>{% endif %}
+        {% if sends_email %}<button type="button" class="plain" data-send-now="{{ url_for('family.send_now', storyteller_id=person.id) }}">Send the email now</button>{% endif %}
       </div>
       <p class="why-not">{{ person.why_not }}</p>
       <p class="outcome" role="status"></p>
