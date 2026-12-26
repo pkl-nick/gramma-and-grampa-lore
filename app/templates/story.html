@@ -1,3 +1,4 @@
+{% set page_kind = "story" %}
 {% extends "base.html" %}
 {% block title %}{{ memory.title if memory else entry.day | long_date }}{% endblock %}
 {% block body %}

@@ -109,7 +109,8 @@ def test_cards_that_break_the_rules_are_dropped(gpt, gramma, tell, deck):
         "Who was there? And what did they say?",
         card("What was the war like?", chapter="The War"),
         card(""),
-        "Take me back to the night the radio broke.")
+        card("What happened the night the radio broke?", mode="deeper"),      # there are no notes on a story yet
+        card("Take me back to the night the radio broke.", mode="new_leaf"))
     questions.draft_deck(gramma, knowledge.load("gramma"), lambda day: "")
     assert [c["question"] for c in deck()] == ["Take me back to the night the radio broke."]
 
@@ -155,3 +156,14 @@ def test_the_writer_is_told_what_to_leave_alone_and_how_deep_to_go(gpt, gramma):
     assert "Grew up in Saskatoon." in brief
     # Everything personal stays out of the system prompt, or it could not be cached.
     assert "Saskatoon" not in gpt.calls[0][1]["input"][0]["content"]
+
+
+def test_broad_first_and_closer_once_they_have_told_something(gpt, gramma, deck):
+    gpt.answers["write_cards"] = cards(card("Tell me about the farm.", mode="new_leaf"), card("Who left the gate open?", mode="deeper"))
+
+    def modes_offered():
+        return gpt.calls[-1][1]["tools"][0]["parameters"]["properties"]["cards"]["items"]["properties"]["mode"]["enum"]
+    questions.draft_deck(gramma, [], lambda day: "")
+    assert modes_offered() == ["new_leaf"] and questions.coming_up(gramma) == ["Tell me about the farm."]
+    questions.draft_deck(gramma, told(1), lambda day: "We had a farm.")
+    assert "deeper" in modes_offered() and len(questions.coming_up(gramma)) == 2

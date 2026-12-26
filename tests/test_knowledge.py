@@ -50,7 +50,7 @@ def test_the_chapters_show_what_is_still_untold(gpt, gramma, tell):
     tell("2026-12-01", "One.")
     remember(gramma, "2026-12-01", "Q", "One.")
     lines = chapters_told(load("gramma"))
-    assert "- Childhood (1 told, about 5 min)" in lines and "- Love (untold)" in lines
+    assert "- Childhood (1 told, about 5 min: go closer into what they said)" in lines and "- Love (untold: keep it broad)" in lines
 
 
 def moment(what, year=0, kind="event", when=""):

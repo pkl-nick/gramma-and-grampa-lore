@@ -9,7 +9,7 @@ from app.services.transcription import LiveTranscript, to_wav
 from app.shared_utils.blob_factory import read_json
 
 from .support.fake_azure import say, silence
-from .support.notes import cards, notes
+from .support.notes import card, cards, notes
 
 
 def test_a_story_is_read_once_and_then_left_alone(gpt, gramma, tell):
@@ -98,7 +98,7 @@ def test_azure_being_away_does_not_use_up_the_tries(gpt, live, gramma, tell, mon
 
 
 def test_the_first_cards_are_written_from_the_family_notes(gpt, gramma, clock):
-    gpt.answers = {"write_cards": cards("Whose coat was that?")}
+    gpt.answers = {"write_cards": cards(card("Whose coat was that?", mode="new_leaf"))}
     catch_up.catch_up(gramma)
     assert "Grew up in Saskatoon." in gpt.asked_for("write_cards")[0]
     assert days.today_for(gramma)["card"]["question"] == "Whose coat was that?"

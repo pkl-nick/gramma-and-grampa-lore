@@ -7,6 +7,8 @@ HOW TOMORROW'S QUESTION IS MADE
    most recent ones are always included, because that is where the thread is warmest.
 2. Draft. gpt-6.2-sol reads those stories, the open threads and the timeline of their life
    so far, and writes a handful of cards that go after what is missing from it.
+   Broad first: a chapter nobody has heard about gets an open question, and only what
+   they told themselves is asked about more closely.
 3. Draw. On the day, `choose_card` takes the first card that keeps the rhythm.
 
 The model judges which questions are good; the code keeps the pace. Left alone, a model
@@ -53,6 +55,11 @@ def depth_limit(days: list) -> str:
 def _allowed_depths(days: list) -> list:
     depths = list(DEPTHS)
     return depths[:depths.index(depth_limit(days)) + 1]
+
+
+def _allowed_modes(days: list) -> list:
+    """Broad first: a card can only go closer into what they have told themselves."""
+    return list(MODES) if knowledge.remembered(days) else ["new_leaf"]
 
 
 def _already_asked(question: str, days: list) -> bool:
@@ -148,7 +155,7 @@ def draft_deck(storyteller: dict, days: list, story_of) -> None:
             storyteller, knowledge.timeline_text(storyteller, days), knowledge.chapters_told(days),
             knowledge.open_threads(days), "\n".join(map(_story_line, knowledge.remembered(days))), full_stories, asked,
             knowledge.leave_alone(storyteller, days), depth_limit(days), recent, CARDS_PER_DECK),
-        build_card_schema(_allowed_depths(days), CARDS_PER_DECK))
+        build_card_schema(_allowed_modes(days), _allowed_depths(days), CARDS_PER_DECK))
     cards = [card for card in cards if _usable(card, days)]
     if not cards:
         raise ValueError("None of the drafted cards can be used")
@@ -166,6 +173,7 @@ def _usable(card: dict, days: list) -> bool:
         "more than one question": question.count("?") > 1,
         "outside the lists": (card.get("mode") not in MODES or card.get("chapter") not in CHAPTERS
                               or card.get("door") not in DOORS or card.get("depth") not in DEPTHS),
+        "too close too soon": card.get("mode") not in _allowed_modes(days),
         "asked before": question and _already_asked(question, days),
     }.items() if wrong), None)
     if problem:

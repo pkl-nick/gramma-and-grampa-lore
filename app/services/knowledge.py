@@ -182,12 +182,12 @@ def timeline_text(storyteller: dict, days: list) -> str:
 
 
 def chapters_told(days: list) -> str:
-    """How much of each chapter has been told."""
+    """How much of each chapter has been told, and so how close the next card may come."""
     lines = []
     for chapter, meaning in CHAPTERS.items():
         told = [d for d in remembered(days) if chapter in d["memory"]["chapters"]]
         minutes = round(sum(d["seconds"] for d in told) / 60)
-        amount = f"{len(told)} told, about {minutes} min" if told else "untold"
+        amount = f"{len(told)} told, about {minutes} min: go closer into what they said" if told else "untold: keep it broad"
         lines.append(f"- {chapter} ({amount}): {meaning}")
     return "\n".join(lines)
 

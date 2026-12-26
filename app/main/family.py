@@ -12,7 +12,7 @@ from datetime import datetime
 
 from flask import Blueprint, abort, jsonify, render_template, request, url_for
 
-from ..services import catch_up, daily_question, days, knowledge, notes, photos, questions, storytellers
+from ..services import catch_up, daily_question, days, knowledge, notes, photos, questions, storytellers, visits
 from ..shared_utils.azure_clients import aoai_configured
 
 family = Blueprint("family", __name__, url_prefix="/admin")
@@ -55,7 +55,7 @@ def _coming_up(storyteller: dict) -> list:
 def page():
     people = [{**person, **_question(person), "coming_up": _coming_up(person), "next": _next(person), "told": days.told_stories(person["id"]),
                "again": days.to_tell_again(person["id"])} for person in storytellers.everyone()]
-    return render_template("family.html", people=people, photos=photos.everything(),
+    return render_template("family.html", people=people, photos=photos.everything(), visits=visits.everything(),
                            writes_questions=aoai_configured(), sends_email=daily_question.email_configured(),
                            sends_text=daily_question.text_configured())
 
@@ -131,6 +131,15 @@ def send_now(storyteller_id):
         return jsonify(message=f"It did not go out: {type(e).__name__}: {e}")
     return jsonify(**_question(person), next=_next(person), message=f"Sent to {address}." if counted else
                    f"Sent to {address}, as a test: it is not the address saved for {person['name']}.")
+
+
+@family.route("/visits/<site>/<device>", methods=["POST"])
+def name_device(site, device):
+    if site != "all" and not storytellers.get(site):
+        abort(404)
+    if not visits.name_device("" if site == "all" else site, device, request.form["name"]):
+        abort(404)
+    return jsonify(message="Saved.")
 
 
 # ── photos ──────────────────────────────────────────────────────────────────

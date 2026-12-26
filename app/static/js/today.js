@@ -96,6 +96,7 @@
   function start() {
     canPutBack = false;
     show("asking");
+    window.seen("tapped");
     setTimeout(function () {
       if (state === "asking") say("If a box pops up, tap “Allow”.");
     }, 700);
@@ -106,8 +107,10 @@
       words.clear();
       recording = new window.Voice.Recording(page.dataset.listen, { day: page.dataset.day }, draw, saved);
       show("listening", LISTENING);
+      window.seen("started");
     }, function (error) {
       console.error(error);
+      window.seen("failed", error.name + ": " + (error.message || ""));
       show("blocked", {
         NotAllowedError: "The microphone is turned off for this page. Someone in your family can help you turn it on.",
         NotFoundError: "I can't find a microphone. Someone in your family can help you connect one.",
@@ -149,6 +152,7 @@
     closeMicrophone();
     recording = null;
     fixNext = false;
+    window.seen(heard ? "saved" : "nothing");
     if (heard) tellAgain(now, THANK_YOU);
     else tellAgain(now, "I didn't hear anything that time. Try again, a little closer!");
     if (fixing && now.story) {

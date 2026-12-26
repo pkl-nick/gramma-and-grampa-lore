@@ -5,7 +5,8 @@ from datetime import date
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, url_for
 
-from ..services import catch_up, chat, days, knowledge, photos, storytellers
+from ..copilot.config import COPILOT_CONFIG
+from ..services import catch_up, chat, days, knowledge, photos, storytellers, visits
 from ..shared_utils.azure_clients import aoai_configured
 from .addresses import link
 
@@ -103,6 +104,23 @@ def voice(storyteller_id, day):
     mark, wav = days.voice_of(storyteller["id"], day) or abort(404)
     # An iPhone only plays what it can ask for in pieces, which `conditional` takes care of.
     return send_file(io.BytesIO(wav), mimetype="audio/wav", conditional=True, etag=mark, max_age=0)
+
+
+@main.route("/seen", methods=["POST"])
+def seen():
+    """What a page tells about a visit (static/js/visit.js). The cookie is how we know a device again."""
+    sent = request.get_json(silent=True)
+    if not isinstance(sent, dict) or (request.content_length or 0) > 2000:
+        abort(400)
+    try:
+        device = visits.note(storytellers.id_at(request.host), request.cookies.get("device", ""), sent,
+                             request.headers.get("User-Agent", ""), request.headers.get("X-Forwarded-For", ""))
+    except ValueError:
+        abort(400)
+    response = Response(status=204)
+    response.set_cookie("device", device, max_age=400 * 24 * 3600, httponly=True, samesite="Lax",
+                        secure=COPILOT_CONFIG["app_base_url"].startswith("https://"))
+    return response
 
 
 # ── second thoughts ─────────────────────────────────────────────────────────

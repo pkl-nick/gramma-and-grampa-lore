@@ -80,6 +80,13 @@
     });
   });
 
+  document.querySelectorAll(".device").forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const status = form.querySelector(".saved");
+    try { status.textContent = (await post(form.action, new FormData(form))).message; }
+    catch (error) { status.textContent = "That didn't work. Please try again."; }
+  }));
+
   // ── Talking instead of typing ────────────────────────────────────────────
 
   let talking = null;           // one at a time, on the whole page

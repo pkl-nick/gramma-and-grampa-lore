@@ -176,6 +176,16 @@ blockquote { margin: 0 0 .9rem; font-family: Georgia, serif; font-size: 1.25rem;
 .coming-up:not(:empty) + .none { display: none; }
 .none { margin: 0; color: var(--quiet); }
 
+/* ── Visits ─────────────────────────────────────────────────────────────── */
+
+.device label { font-weight: 400; }
+.device .row { display: flex; gap: .6rem; margin-top: .3rem; }
+.device input { flex: 1; margin-top: 0; }
+.visits { max-height: 24rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.visits li { padding: .5rem 0; border-top: 1px solid var(--line); }
+.visits b { display: block; font-weight: 500; }
+.visits .trouble b { color: #9b1c1c; }
+
 /* ── Timeline ───────────────────────────────────────────────────────────── */
 
 .years { margin-top: .8rem; padding: 1rem 1.4rem; }

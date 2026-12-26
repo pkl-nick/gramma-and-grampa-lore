@@ -1,4 +1,5 @@
 {% set stylesheet = "css/family.css" %}
+{% set page_kind = "admin" %}
 {% extends "base.html" %}
 {% block title %}Admin{% endblock %}
 {% macro talk(person, field, words) %}
@@ -95,6 +96,24 @@
       <p class="none">{{ "New questions are being written. They show up here in a minute or two." if writes_questions else "Azure OpenAI is not connected, so only the starter questions are asked." }}</p>
     </section>
     {% endfor %}
+
+    <section>
+      <h2>Visits</h2>
+      <p>Which devices opened their sites, and how the microphone did. Give a device a name to tell who it is. A connection is one home's internet, so two devices with the same number are in the same place.</p>
+      {% for device in visits.devices %}
+      <form class="device" action="{{ url_for('family.name_device', site=device.site_id, device=device.id) }}">
+        <label>{{ device.about }}
+          <span class="row"><input name="name" value="{{ device.name }}" maxlength="40" placeholder="Whose is this?" autocomplete="off"><button class="plain">Save</button></span></label>
+        <span class="saved" role="status"></span>
+      </form>
+      {% endfor %}
+      <h3>What happened</h3>
+      <ul class="visits">
+        {% for event in visits.events %}
+        <li{% if event.trouble %} class="trouble"{% endif %}><b>{{ event.text }}</b><small>{{ event.who }}{% if event.site %} · {{ event.site }}{% endif %} · {{ event.when }}</small></li>
+        {% else %}<li>Nobody yet.</li>{% endfor %}
+      </ul>
+    </section>
   </main>
   <script src="{{ url_for('static', filename='js/voice.js') }}"></script>
   <script src="{{ url_for('static', filename='js/play.js') }}"></script>

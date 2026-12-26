@@ -1,6 +1,6 @@
 {% from "colors.html" import CARD_COLORS %}
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if page_kind %} data-page="{{ page_kind }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,6 +9,7 @@
   <link rel="icon" href="{{ url_for('static', filename='icon.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename=stylesheet | default('css/app.css')) }}">
+  {% if page_kind %}<script src="{{ url_for('static', filename='js/visit.js') }}"></script>{% endif %}
 </head>
 {% block body %}{% endblock %}
 </html>

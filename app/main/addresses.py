@@ -14,7 +14,7 @@ from ..copilot.config import COPILOT_CONFIG
 from ..services.storytellers import id_at
 
 # The first part of an address that is the same for everybody.
-SHARED = {"", "admin", "chat", "photos", "static"}
+SHARED = {"", "admin", "chat", "photos", "seen", "static"}
 
 
 def link(endpoint: str, storyteller_id: str, **values) -> str:

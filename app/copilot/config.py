@@ -108,3 +108,8 @@ def photo_path(photo_id: str) -> str:
 def deck_path(storyteller_id: str) -> str:
     """Question cards already written for the coming days."""
     return f"{COPILOT_CONFIG['copilot_base_path']}/{storyteller_id}/deck.json"
+
+
+def visits_path(site: str) -> str:
+    """Who opened the pages of one site, and how the microphone did."""
+    return f"{COPILOT_CONFIG['copilot_base_path']}/visits/{site or 'all'}.json"
