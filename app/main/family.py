@@ -65,7 +65,7 @@ def save(storyteller_id):
     person, form = _storyteller(storyteller_id), request.form
     changed = {**person, "born": int(form["born"] or 0), "about": form["about"].replace("\r\n", "\n").strip(),
                "email": form["email"].strip(), "phone": form.get("phone", person["phone"]).strip(),
-               "send_at": form["send_at"], "per_week": min(max(int(form["per_week"] or 3), 1), 7)}
+               "send_at": form["send_at"], "days_each": min(max(int(form["days_each"] or 3), 1), 30)}
     changed = notes.write(changed, "leave_alone", form["leave_alone"])
     storytellers.save(changed)
     new_notes = any(changed[field] != person[field] for field in ("born", "about", "leave_alone"))

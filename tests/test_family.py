@@ -14,7 +14,7 @@ from .support.notes import card, notes
 ADMIN = "/admin"
 JPEG = b"\xff\xd8%s\xff\xd9"
 FORM = {"born": "1938", "about": "Grew up in Toronto.", "leave_alone": "The accident\n\n  Uncle Ray \n",
-        "email": " gramma@home.test ", "send_at": "08:30", "per_week": "2"}
+        "email": " gramma@home.test ", "send_at": "08:30", "days_each": "2"}
 
 
 @pytest.fixture
@@ -94,7 +94,7 @@ def test_an_answered_question_cannot_be_swapped(client, tell):
 
 def test_an_emailed_question_says_why_it_stays(client, gramma):
     days.today_for(gramma)
-    days.mark("gramma", "2026-12-01", sent={"email": "now"})
+    days.mark("gramma", "2026-12-01", sent={"email": "2026-12-01T09:00:30-08:00"})
     assert "already been emailed to Gramma" in read(client, ADMIN)
 
 

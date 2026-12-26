@@ -24,7 +24,7 @@ def isolated(monkeypatch, tmp_path):
                         "gmail_address": "", "gmail_app_password": "", "sender_name": "",
                         "twilio_account_sid": "", "twilio_auth_token": "", "twilio_from": ""}.items():
         monkeypatch.setitem(COPILOT_CONFIG, name, value)
-    monkeypatch.setitem(storytellers.DEFAULTS, "per_week", 7)      # a new question every day, unless a test says otherwise
+    monkeypatch.setitem(storytellers.DEFAULTS, "days_each", 1)      # a new question every day, unless a test says otherwise
     monkeypatch.setattr(azure_clients, "_live_client", None)
     monkeypatch.setattr(azure_clients, "_gpt_client", None)
     monkeypatch.setattr(azure_clients, "_token", lambda scope: "test-token")

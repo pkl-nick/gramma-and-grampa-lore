@@ -1,6 +1,6 @@
 # Grandparents Download
 
-A few questions a week for Gramma and Grandpa. They tell the story out loud and see their words appear as they speak. Every story makes the next question fit them better, and bit by bit their timeline fills in: what happened, what changed them, and what they learned.
+A new question every few days for Gramma and Grandpa. They tell the story out loud and see their words appear as they speak. Every story makes the next question fit them better, and bit by bit their timeline fills in: what happened, what changed them, and what they learned.
 
 | Who | Address | What is there |
 |---|---|---|
@@ -25,7 +25,7 @@ Open <http://localhost:8000> for their pages and <http://localhost:8000/admin> f
 
 ## How it works
 
-1. **The question.** A few days a week, three unless you change it, bring a new card. Which days is different every week, and on the others the last question stays. Gramma's cards are written for her from everything she has told so far, your notes, and what is still missing from her timeline. Until there are stories to build on, she gets the starter cards in `app/copilot/prompts.py`.
+1. **The question.** They have three days for each one, unless you change it on your page, and the email says until when. Then a new card comes, whether they answered or not. Gramma's cards are written for her from everything she has told so far, your notes, and what is still missing from her timeline. Until there are stories to build on, she gets the starter cards in `app/copilot/prompts.py`.
 2. **The story.** The browser sends the sound over a WebSocket to `gpt-live-transcribe`, and the words come back while she talks. The browser keeps the whole recording until the server says it is saved, so a dropped connection or a restart costs nothing. After three quiet minutes a story saves itself. **Undo the last part** takes out what they said last, **Fix the words** opens the text to put a name right, and **I'd rather type** is for a day without talking. **Delete and tell it again**, on a story in the Storybook or on the admin page, brings its question back so it can be told from the beginning; until then it waits at the top of the Storybook. What they take out or change is kept, and can be put back.
 3. **The notes.** A minute after a story, `gpt-6.1-terra` writes its title and summary and notes the people, places, dates and turning points.
 4. **The next questions.** `gpt-6-luna` picks the earlier stories worth going back to, and `gpt-6.2-sol` writes the coming cards. Some go deeper, some open something new.

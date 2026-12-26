@@ -1,5 +1,5 @@
 """
-The question, sent to each grandparent on a few days of the week (storytellers.gets_a_question).
+The question, sent to each grandparent every few days (days.next_after).
 
 It goes out from your own Gmail, so it arrives from a name they know, and a reply comes
 straight back to you. A text through Twilio is optional and carries the same message.
@@ -43,9 +43,19 @@ def link_for(storyteller: dict, record: dict) -> str:
     return f"{storytellers.address_of(storyteller)}{'' if own else '/' + storyteller['id']}/{record['day']}"
 
 
+def no_rush(storyteller: dict, record: dict) -> str:
+    """How long they have for it, so they can pick a good moment."""
+    if storyteller["days_each"] == 1:
+        return ""
+    now = storytellers.now_for(storyteller).date()
+    last = days.next_after(storyteller, record if record.get("sent") else {"day": now.isoformat()}) - timedelta(days=1)
+    return f"No rush! You have until the end of {last:%A}, {last:%B} {last.day}." if last > now else ""
+
+
 def compose_email(storyteller: dict, record: dict) -> EmailMessage:
     day, question = date.fromisoformat(record["day"]), record["card"]["question"]
     hello, link, sender = storytellers.hello(storyteller), link_for(storyteller, record), COPILOT_CONFIG["sender_name"]
+    rush = no_rush(storyteller, record)
     message = EmailMessage()
     # The date makes every subject different. Otherwise mail apps stack the days into
     # one conversation, and they would open an old question.
@@ -53,14 +63,16 @@ def compose_email(storyteller: dict, record: dict) -> EmailMessage:
     message["From"] = formataddr((sender, COPILOT_CONFIG["gmail_address"]))
     message["To"] = storyteller["email"]
     message.set_content(f"{hello}\n\nHere's one I'd love to hear!\n\n{question}\n\n"
+                        + (f"{rush}\n\n" if rush else "") +
                         f"Tap here to tell me!\n{link}\n" + (f"\nLove, {sender}\n" if sender else ""))
     message.add_alternative(_templates.get_template("email.html").render(
-        hello=hello, card=record["card"], link=link, sender=sender), subtype="html")
+        hello=hello, card=record["card"], link=link, sender=sender, rush=rush), subtype="html")
     return message
 
 
 def compose_text(storyteller: dict, record: dict) -> str:
-    return (f"{storytellers.hello(storyteller)} {record['card']['question']} "
+    rush = no_rush(storyteller, record)
+    return (f"{storytellers.hello(storyteller)} {record['card']['question']} {rush + ' ' if rush else ''}"
             f"Tap here to tell me! {link_for(storyteller, record)}")
 
 
@@ -91,7 +103,7 @@ def send_now(storyteller: dict, address: str) -> bool:
 
 def _mark_sent(storyteller: dict, record: dict, way: str) -> None:
     now = storytellers.now_for(storyteller).isoformat(timespec="seconds")
-    record["sent"] = {**record.get("sent", {}), way: now}
+    record["sent"] = {way: now, **record.get("sent", {})}      # the first time counts: sending it again adds no days
     days.mark(storyteller["id"], record["day"], sent=record["sent"])
 
 
@@ -122,19 +134,20 @@ def _due_at(storyteller: dict, now: datetime) -> datetime:
 def is_due(storyteller: dict) -> bool:
     now = storytellers.now_for(storyteller)
     due = _due_at(storyteller, now)
-    return storytellers.gets_a_question(storyteller, now.date()) and due <= now < due + timedelta(hours=LATEST_HOURS)
+    return due <= now < due + timedelta(hours=LATEST_HOURS) and (
+        days.get_day(storyteller["id"], now.date().isoformat()) is not None or days.new_question_on(storyteller) == now.date())
 
 
 def next_on(storyteller: dict) -> date:
     """The day the next question goes out."""
     now = storytellers.now_for(storyteller)
     today = days.get_day(storyteller["id"], now.date().isoformat())
-    over = now >= _due_at(storyteller, now) + timedelta(hours=LATEST_HOURS) or bool(
-        today and (today.get("sent") or days.story_of(today)))
-    day = now.date() + timedelta(days=over)
-    while not storytellers.gets_a_question(storyteller, day):
-        day += timedelta(days=1)
-    return day
+    over = now >= _due_at(storyteller, now) + timedelta(hours=LATEST_HOURS)
+    if today:
+        waiting = not over and not today.get("sent") and not days.story_of(today)
+        return now.date() if waiting else days.next_after(storyteller, today)
+    day = days.new_question_on(storyteller)
+    return day + timedelta(days=storyteller["days_each"]) if over and day == now.date() else day
 
 
 def send_due() -> None:

@@ -11,24 +11,41 @@ are all made from them.
 """
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from ..copilot.config import COPILOT_CONFIG, audio_path, day_path
 from ..shared_utils.blob_factory import delete_bytes, read_bytes, read_json, write_bytes, write_json
 from . import knowledge, questions
-from .storytellers import day_for, gets_a_question, lock_for
+from .storytellers import day_for, lock_for
+
+
+def next_after(storyteller: dict, record: dict) -> date:
+    """The day this question makes way for the next. Their days with it start when it first
+    reaches them, so one that was sent late, by hand, still gets all of them."""
+    asked = min(record.get("sent", {}).values(), default=record["day"])[:10]
+    return date.fromisoformat(asked) + timedelta(days=storyteller["days_each"])
+
+
+def new_question_on(storyteller: dict) -> date:
+    """The day of the next new question: today at the earliest."""
+    today = date.fromisoformat(day_for(storyteller))
+    record = _last_before(storyteller["id"], (today + timedelta(days=1)).isoformat())
+    return max(today, next_after(storyteller, record)) if record else today
+
+
+def _last_before(storyteller_id: str, day: str):
+    earlier = [d["day"] for d in knowledge.load(storyteller_id) if d["day"] < day]
+    return get_day(storyteller_id, earlier[-1]) if earlier else None
 
 
 def today_for(storyteller: dict) -> dict:
-    """The document to answer today, drawing a question the first time anyone looks. On a day
-    without a new question that is still the last one: a question nobody was asked must not
-    count as one they did not want to answer."""
+    """The document to answer today, drawing a question the first time anyone looks on a day
+    with a new one. Until then the last one stays, answered or not."""
     storyteller_id, day = storyteller["id"], day_for(storyteller)
     with lock_for(storyteller_id):
         record = get_day(storyteller_id, day)
-        if record is None and not gets_a_question(storyteller, date.fromisoformat(day)):
-            earlier = [d["day"] for d in knowledge.load(storyteller_id) if d["day"] < day]
-            record = get_day(storyteller_id, earlier[-1]) if earlier else None
+        if record is None and new_question_on(storyteller).isoformat() > day:
+            record = _last_before(storyteller_id, day)
         if record is None:
             card = _never_sent(storyteller, day) or questions.draw_card(storyteller)
             record = {"day": day, "card": card, "recordings": []}
@@ -42,8 +59,7 @@ def _never_sent(storyteller: dict, day: str):
     it is the one the family saw, and maybe picked, on the admin page, so it goes out now. Its
     old day is taken away. Without email there is nothing to wait for."""
     sends = storyteller["email"] and COPILOT_CONFIG["gmail_address"] and COPILOT_CONFIG["gmail_app_password"]
-    before = [d["day"] for d in knowledge.load(storyteller["id"]) if d["day"] < day]
-    record = get_day(storyteller["id"], before[-1]) if sends and before else None
+    record = _last_before(storyteller["id"], day) if sends else None
     if not record or not can_change_question(record) or record.get("undone"):
         return None
     knowledge.move_day(storyteller["id"], record["day"], day)
