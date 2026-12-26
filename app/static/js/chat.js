@@ -42,9 +42,11 @@
       if (found.error) throw found;
       write(said, found.answer);
       for (const story of found.stories) {
-        const link = make(said, "a", "", story.title);
+        const memory = make(said, "div", "memory"), link = make(memory, "a", "", story.title);
+        memory.dataset.memory = "";
         Object.assign(link, { href: story.address, target: "_blank", rel: "noopener" });
         make(link, "span", "", ` · ${story.day}`);
+        if (story.voice) Object.assign(make(memory, "button", "", "▶ Play"), { type: "button" }).dataset.play = story.voice;
       }
       messages.push({ role: "assistant", who: person.id, text: found.answer });
       return true;
@@ -70,7 +72,7 @@
     const chosen = new FormData(form).get("whom");
     const whom = chosen === "" ? people : people.filter(person => person.id === (chosen || people[0].id));
     starters.hidden = true;
-    talked.querySelectorAll(".said button").forEach(other => other.remove());
+    talked.querySelectorAll(".offer").forEach(other => other.remove());
     paper.value = "";
     grow();
     make(make(talked, "div", "said user"), "p", "", question);
@@ -80,7 +82,7 @@
     if (!answered && !paper.value) paper.value = question;      // so it does not have to be typed again
     grow();
     people.filter(person => !whom.includes(person)).forEach(other => {
-      const offer = make(takes.lastElementChild, "button", "", `Get ${other.name}'s take`);
+      const offer = make(takes.lastElementChild, "button", "offer", `Get ${other.name}'s take`);
       offer.type = "button";
       offer.addEventListener("click", () => {
         if (button.disabled) return;

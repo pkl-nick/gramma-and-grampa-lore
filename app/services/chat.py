@@ -56,7 +56,7 @@ def conversation(storyteller: dict, messages) -> list:
 
 
 def answer(storyteller: dict, said: list) -> dict:
-    """Answer the last message: {answer, stories: [{day, title}]}."""
+    """Answer the last message: {answer, stories: [{day, title, aloud}]}."""
     so_far = knowledge.load(storyteller["id"])
     told = {d["day"]: d for d in so_far if d["told"]}
     if not told:
@@ -76,7 +76,7 @@ def answer(storyteller: dict, said: list) -> dict:
         storyteller, knowledge.timeline_text(storyteller, so_far), knowledge.known_people(so_far), all_stories,
         [{"day": day, "question": told[day]["card"]["question"], "text": texts[day]} for day in read])
     text, used = family_chat_call(client, build_chat_system_prompt(), material, said, build_chat_schema())
-    return {"answer": text, "stories": [{"day": day, "title": _title(told[day])}
+    return {"answer": text, "stories": [{"day": day, "title": _title(told[day]), "aloud": told[day]["seconds"] > 0}
                                         for day in dict.fromkeys(used) if day in told]}
 
 

@@ -77,9 +77,10 @@
       <h3>Stories</h3>
       <div class="told">
         {% for entry in person.again + person.told %}
-        <div class="actions" data-story="{{ url_for('family.page') }}/{{ person.id }}/stories/{{ entry.day }}/" data-name="{{ person.name }}">
+        <div class="actions" data-memory data-story="{{ url_for('family.page') }}/{{ person.id }}/stories/{{ entry.day }}/" data-name="{{ person.name }}">
           <p><a href="{{ link('main.story' if entry.told else 'main.today', storyteller_id=person.id, day=entry.day) }}">{{ entry.memory.title if entry.memory else entry.card.question }}</a>
             <small>{{ entry.day | long_date }}</small></p>
+          <button type="button" class="plain" data-play="{{ link('main.voice', storyteller_id=person.id, day=entry.day) }}"{{ " hidden" if not entry.seconds }}>▶ Play</button>
           <button type="button" class="plain" data-to="start-over"{{ " hidden" if not entry.told }}>Delete and tell it again</button>
           <button type="button" class="plain" data-to="put-back"{{ " hidden" if entry.told }}>Put it back</button>
         </div>
@@ -96,6 +97,7 @@
     {% endfor %}
   </main>
   <script src="{{ url_for('static', filename='js/voice.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/play.js') }}"></script>
   <script src="{{ url_for('static', filename='js/family.js') }}"></script>
 </body>
 {% endblock %}

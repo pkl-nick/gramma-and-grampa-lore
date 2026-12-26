@@ -66,13 +66,15 @@
     });
     section.querySelectorAll(".talk").forEach(talk => listenTo(section, talk));
     section.querySelectorAll("[data-story]").forEach(story => {
-      const buttons = [...story.querySelectorAll("button")];
+      const buttons = [...story.querySelectorAll("[data-to]")], play = story.querySelector("[data-play]");
       buttons.forEach(button => button.addEventListener("click", async () => {
         const deletes = button.dataset.to === "start-over", { name } = story.dataset;
         if (deletes && !window.confirm(`Delete this story so ${name} can tell it again?`)) return;
         const status = section.querySelector("[data-for=stories]");
         if (await tell(section, button, status, story.dataset.story + button.dataset.to, new FormData())) {
           buttons.forEach(other => { other.hidden = other === button; });
+          play.hidden = deletes;
+          story.querySelector("audio")?.pause();
         }
       }));
     });

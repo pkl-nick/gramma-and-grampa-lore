@@ -51,9 +51,12 @@ button { font: inherit; cursor: pointer; }
 .user { width: fit-content; margin-left: auto; background: var(--accent); color: #fff; }
 .assistant { border: 1px solid var(--line); background: #fff; }
 .waiting p { color: var(--quiet); }
-.said a { display: block; margin-top: .4rem; color: var(--accent); font-size: .9rem; }
+.memory { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .8rem; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.memory audio { flex-basis: 100%; width: 100%; height: 2.5rem; }
+.said a { flex: 1 1 12rem; color: var(--accent); font-size: .9rem; }
 .said a span { color: var(--quiet); }
-.said button { margin-top: .7rem; font-size: .9rem; }
+.said button { font-size: .9rem; }
+.said .offer { margin-top: .7rem; }
 
 /* Both takes side by side where there is room for it. */
 .takes { display: grid; gap: .9rem; margin-bottom: .9rem; }

@@ -30,7 +30,8 @@ def test_the_answer_comes_from_the_stories_and_leads_to_them(client, gpt, tell):
     tell("2026-12-01", "My brother Pete had a radio.")
     knowledge.update_day("gramma", "2026-12-01", memory={**notes("The radio"), "read": "x"})
     assert ask(client).get_json() == {"answer": "Her brother Pete.", "stories": [
-        {"title": "The radio", "day": "Tuesday, December 1", "address": "/gramma/stories/2026-12-01"}]}
+        {"title": "The radio", "day": "Tuesday, December 1", "address": "/gramma/stories/2026-12-01",
+         "voice": "/gramma/stories/2026-12-01/voice.wav"}]}
     [material] = gpt.asked_for("answer_family")
     assert "My brother Pete had a radio." in material and "Grew up in Saskatoon." in material
     assert gpt.calls[0][1]["model"] == "gpt-6.1-terra"

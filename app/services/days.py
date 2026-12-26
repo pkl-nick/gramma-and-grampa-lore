@@ -10,20 +10,23 @@ These documents are the source of truth. The knowledge base, the deck and the su
 are all made from them.
 """
 
+import io
 import re
+import wave
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 
 from ..copilot.config import COPILOT_CONFIG, audio_path, day_path
 from ..shared_utils.blob_factory import delete_bytes, read_bytes, read_json, write_bytes, write_json
 from . import knowledge, questions
 from .storytellers import day_for, lock_for
+from .transcription import BYTES_PER_SECOND, to_wav
 
 
 def next_after(storyteller: dict, record: dict) -> date:
-    """The day this question makes way for the next. Their days with it start when it first
-    reaches them, so one that was sent late, by hand, still gets all of them."""
-    asked = min(record.get("sent", {}).values(), default=record["day"])[:10]
-    return date.fromisoformat(asked) + timedelta(days=storyteller["days_each"])
+    """The day this question makes way for the next. Only its own day counts, so sending it
+    by hand, or once more, never moves their schedule."""
+    return date.fromisoformat(record["day"]) + timedelta(days=storyteller["days_each"])
 
 
 def new_question_on(storyteller: dict) -> date:
@@ -235,6 +238,24 @@ def mark(storyteller_id: str, day: str, **changes) -> None:
 
 def read_audio(recording: dict) -> bytes:
     return read_bytes(recording["audio"])
+
+
+def voice_of(storyteller_id: str, day: str):
+    """The whole story in their own voice: every part of it, one after the other, as (a mark
+    that changes with the story, WAV). None when nothing was said out loud."""
+    record = get_day(storyteller_id, day)
+    parts = tuple(r["audio"] for r in record["recordings"] if r.get("audio")) if record else ()
+    return (knowledge.fingerprint(" ".join(parts)), _stitched(parts)) if parts else None
+
+
+# A player asks for a story piece by piece, so the last two stay at hand.
+@lru_cache(maxsize=2)
+def _stitched(parts: tuple) -> bytes:
+    sounds = []
+    for part in parts:
+        with wave.open(io.BytesIO(read_bytes(part))) as sound:
+            sounds.append(sound.readframes(sound.getnframes()))
+    return to_wav((b"\0" * (BYTES_PER_SECOND // 2 // 2 * 2)).join(sounds))        # half a second to breathe
 
 
 def told_stories(storyteller_id: str) -> list:

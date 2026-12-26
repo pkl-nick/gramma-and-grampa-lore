@@ -1,8 +1,9 @@
 """The pages. Thin adapters: what they show comes from app/services."""
 
+import io
 from datetime import date
 
-from flask import Blueprint, Response, abort, jsonify, render_template, request, url_for
+from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, url_for
 
 from ..services import catch_up, chat, days, knowledge, photos, storytellers
 from ..shared_utils.azure_clients import aoai_configured
@@ -93,6 +94,17 @@ def story(storyteller_id, day):
         summary_is_coming=day == days.today_for(storyteller)["day"])
 
 
+@main.route("/<storyteller_id>/stories/<day>/voice.wav")
+def voice(storyteller_id, day):
+    """The story as they told it, for the play buttons on the admin page and in the chat."""
+    storyteller = _storyteller(storyteller_id)
+    if not any(entry["day"] == day for entry in days.told_stories(storyteller["id"])):
+        abort(404)
+    mark, wav = days.voice_of(storyteller["id"], day) or abort(404)
+    # An iPhone only plays what it can ask for in pieces, which `conditional` takes care of.
+    return send_file(io.BytesIO(wav), mimetype="audio/wav", conditional=True, etag=mark, max_age=0)
+
+
 # ── second thoughts ─────────────────────────────────────────────────────────
 def _changed(storyteller_id: str, day: str, change, *args):
     """Change the story of a day, and have it read again once they are done with it."""
@@ -156,4 +168,5 @@ def answer(storyteller_id):
         return jsonify(error="I couldn't get to the stories just now. Please try again in a minute."), 503
     return jsonify(answer=found["answer"], stories=[
         {"title": s["title"], "day": long_date(s["day"]),
-         "address": link("main.story", storyteller_id=storyteller["id"], day=s["day"])} for s in found["stories"]])
+         "address": link("main.story", storyteller_id=storyteller["id"], day=s["day"]),
+         "voice": link("main.voice", storyteller_id=storyteller["id"], day=s["day"]) if s["aloud"] else ""} for s in found["stories"]])

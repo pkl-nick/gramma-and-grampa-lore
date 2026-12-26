@@ -43,19 +43,23 @@ def link_for(storyteller: dict, record: dict) -> str:
     return f"{storytellers.address_of(storyteller)}{'' if own else '/' + storyteller['id']}/{record['day']}"
 
 
-def no_rush(storyteller: dict, record: dict) -> str:
-    """How long they have for it, so they can pick a good moment."""
-    if storyteller["days_each"] == 1:
+def time_for_it(storyteller: dict, record: dict) -> str:
+    """How long they have, so they can pick a good moment. Sent by hand on a later day, the
+    question has fewer days left, so then it names the last one."""
+    today, following = storytellers.now_for(storyteller).date(), days.next_after(storyteller, record)
+    left, last = (following - today).days, following - timedelta(days=1)
+    if left < 1:
         return ""
-    now = storytellers.now_for(storyteller).date()
-    last = days.next_after(storyteller, record if record.get("sent") else {"day": now.isoformat()}) - timedelta(days=1)
-    return f"No rush! You have until the end of {last:%A}, {last:%B} {last.day}." if last > now else ""
+    have = (f"You have {left} day{'s' if left > 1 else ''} to answer before the next question goes out"
+            if left == storyteller["days_each"] else
+            f"You have until the end of {last:%A}, {last:%B} {last.day}. The next question goes out")
+    return f"{'No rush! ' if left > 1 else ''}{have} on {following:%A}, {following:%B} {following.day}."
 
 
 def compose_email(storyteller: dict, record: dict) -> EmailMessage:
     day, question = date.fromisoformat(record["day"]), record["card"]["question"]
     hello, link, sender = storytellers.hello(storyteller), link_for(storyteller, record), COPILOT_CONFIG["sender_name"]
-    rush = no_rush(storyteller, record)
+    rush = time_for_it(storyteller, record)
     message = EmailMessage()
     # The date makes every subject different. Otherwise mail apps stack the days into
     # one conversation, and they would open an old question.
@@ -71,7 +75,7 @@ def compose_email(storyteller: dict, record: dict) -> EmailMessage:
 
 
 def compose_text(storyteller: dict, record: dict) -> str:
-    rush = no_rush(storyteller, record)
+    rush = time_for_it(storyteller, record)
     return (f"{storytellers.hello(storyteller)} {record['card']['question']} {rush + ' ' if rush else ''}"
             f"Tap here to tell me! {link_for(storyteller, record)}")
 
@@ -103,7 +107,7 @@ def send_now(storyteller: dict, address: str) -> bool:
 
 def _mark_sent(storyteller: dict, record: dict, way: str) -> None:
     now = storytellers.now_for(storyteller).isoformat(timespec="seconds")
-    record["sent"] = {way: now, **record.get("sent", {})}      # the first time counts: sending it again adds no days
+    record["sent"] = {**record.get("sent", {}), way: now}
     days.mark(storyteller["id"], record["day"], sent=record["sent"])
 
 

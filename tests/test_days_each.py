@@ -58,20 +58,15 @@ def test_an_answer_does_not_bring_the_next_one_sooner(three, clock, sent):
     assert [day for day, _ in sent] == [on(0), on(3)]
 
 
-def test_sent_by_hand_they_get_all_their_days_from_then_on(three, clock, sent):
+def test_sending_it_by_hand_never_moves_the_schedule(three, clock, sent):
     clock(f"{on(0)} 16:00")
     asked = days.today_for(three)["card"]["question"]
-    clock(f"{on(2)} 19:00")
-    assert daily_question.send_now(three, three["email"]) and daily_question.next_on(three).isoformat() == on(5)
-    clock(f"{on(3)} 19:00")
-    daily_question.send_now(three, three["email"])          # a reminder adds no days
-    assert daily_question.next_on(three).isoformat() == on(5)
-    clock(f"{on(4)} 09:01")
+    for n in (1, 2):
+        clock(f"{on(n)} 19:00")
+        assert daily_question.send_now(three, three["email"]) and daily_question.next_on(three).isoformat() == on(3)
+    clock(f"{on(3)} 09:01")
     daily_question.send_due()
-    assert {question for _, question in sent} == {asked} and len(sent) == 2
-    clock(f"{on(5)} 09:01")
-    daily_question.send_due()
-    assert sent[2][0] == on(5) and sent[2][1] != asked
+    assert [question for _, question in sent[:2]] == [asked] * 2 and sent[2][0] == on(3) and sent[2][1] != asked
 
 
 def test_the_question_you_see_and_pick_is_the_one_that_goes_out(three, clock, no_catch_up, sent):
@@ -90,33 +85,15 @@ def test_the_question_you_see_and_pick_is_the_one_that_goes_out(three, clock, no
 def test_the_email_says_how_long_they_have(three, clock):
     clock("2026-12-25 09:00")
     record = days.today_for(three)
-    line = "No rush! You have until the end of Sunday, December 27."
+    line = "No rush! You have 3 days to answer before the next question goes out on Monday, December 28."
     message = daily_question.compose_email(three, record)
     assert all(line in part.get_content() for part in message.iter_parts()) and line in daily_question.compose_text(three, record)
-    record["sent"] = {"email": "2026-12-25T09:00:30-08:00"}
-    clock("2026-12-26 12:00")
-    assert daily_question.no_rush(three, record) == line    # sent again: still the same day
-    assert daily_question.no_rush({**three, "days_each": 1}, record) == ""
-
-
-def test_as_it_was_on_the_day_this_changed(three, clock, sent):
-    """Gramma's went out on the 25th. Grandpa's was drawn on the 24th and never went out."""
-    clock("2026-12-25 09:01")
-    daily_question.send_due()
-    storytellers.save({"id": "grandpa", "name": "Grandpa", "days_each": 3})
-    clock("2026-12-24 15:04")
-    drawn = days.today_for(storytellers.get("grandpa"))["card"]["question"]
-    storytellers.save({**storytellers.get("grandpa"), "email": "grandpa@home.test"})
-    clock("2026-12-26 09:01")
-    daily_question.send_due()
-    assert len(sent) == 1
-    assert [daily_question.next_on(p).isoformat() for p in storytellers.everyone()] == ["2026-12-28", "2026-12-27"]
-    clock("2026-12-27 09:01")
-    daily_question.send_due()
-    assert sent[1:] == [("2026-12-27", drawn)]
-    clock("2026-12-28 09:01")
-    daily_question.send_due()
-    assert [day for day, _ in sent] == ["2026-12-25", "2026-12-27", "2026-12-28"]
+    assert "You have 5 days" in daily_question.time_for_it({**three, "days_each": 5}, record)
+    assert daily_question.time_for_it({**three, "days_each": 1}, record) == (
+        "You have 1 day to answer before the next question goes out on Saturday, December 26.")
+    clock("2026-12-26 12:00")                               # sent by hand, a day later
+    assert daily_question.time_for_it(three, record) == (
+        "No rush! You have until the end of Sunday, December 27. The next question goes out on Monday, December 28.")
 
 
 def test_you_choose_how_many(three, clock, no_catch_up, monkeypatch):

@@ -27,6 +27,7 @@
     </div>
   </form>
   <script id="people" type="application/json">{{ addresses | tojson }}</script>
+  <script src="{{ url_for('static', filename='js/play.js') }}"></script>
   <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
 </body>
 {% endblock %}
