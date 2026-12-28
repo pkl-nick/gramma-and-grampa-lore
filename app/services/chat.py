@@ -1,6 +1,6 @@
 """
 The family's chat: ask anything, and one grandparent's stories answer. The page asks the
-other one as well when somebody wants both sides (app/static/js/chat.js).
+other one as well in a conversation with both (app/static/js/chat.js).
 
 While all the stories fit, the model reads every one of them, so nothing has to be found
 first. Once there are too many, one call picks the stories that matter to the question and
@@ -19,7 +19,7 @@ from ..copilot.prompts import (
 )
 from ..shared_utils.azure_clients import get_gpt_client
 from ..shared_utils.reasoning_model_wrapper import chat_selection_call, family_chat_call
-from . import days, knowledge, storytellers
+from . import clips, days, knowledge, storytellers
 
 # Up to this many characters of stories are all read in full: about a month of long ones.
 READ_ALL = 240_000
@@ -56,12 +56,13 @@ def conversation(storyteller: dict, messages) -> list:
 
 
 def answer(storyteller: dict, said: list) -> dict:
-    """Answer the last message: {answer, stories: [{day, title, aloud}]}."""
+    """Answer the last message: {answer, passages: [{day, title, quote}]}, where a
+    passage that was said out loud also has the `start` and `end` of it (services/clips.py)."""
     so_far = knowledge.load(storyteller["id"])
     told = {d["day"]: d for d in so_far if d["told"]}
     if not told:
         return {"answer": f"{storyteller['name']} hasn't told any stories yet. As soon as there is one, "
-                          "you can ask about it here.", "stories": []}
+                          "you can ask about it here.", "passages": []}
     client = get_gpt_client()
     texts = dict(zip(told, _pool.map(lambda entry: _text(storyteller["id"], entry), told.values())))
     all_stories, read = "\n".join(map(_line, told.values())), list(told)
@@ -76,8 +77,17 @@ def answer(storyteller: dict, said: list) -> dict:
         storyteller, knowledge.timeline_text(storyteller, so_far), knowledge.known_people(so_far), all_stories,
         [{"day": day, "question": told[day]["card"]["question"], "text": texts[day]} for day in read])
     text, used = family_chat_call(client, build_chat_system_prompt(), material, said, build_chat_schema())
-    return {"answer": text, "stories": [{"day": day, "title": _title(told[day]), "aloud": told[day]["seconds"] > 0}
-                                        for day in dict.fromkeys(used) if day in told]}
+    records, passages = {}, {}
+    for passage in used:
+        day = passage["story"]
+        if day not in told:
+            continue
+        if day not in records:
+            records[day] = days.get_day(storyteller["id"], day)
+        found = clips.find(records[day], passage["quote"])
+        if found:           # what is not in the story is nothing to show the family
+            passages[day, found["quote"]] = {"day": day, "title": _title(told[day]), **found}
+    return {"answer": text, "passages": list(passages.values())}
 
 
 def _title(entry: dict) -> str:

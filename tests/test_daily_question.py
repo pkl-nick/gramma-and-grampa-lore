@@ -65,11 +65,11 @@ def test_the_email_has_the_question_and_the_way_in(gmail, clock):
     [message] = gmail.sent
     question = days.get_day("gramma", "2026-12-23")["card"]["question"]
     assert message["To"] == "gramma@home.test" and message["From"] == "Nick <nick@gmail.test>"
-    assert message["Subject"] == "Gramma's Storybook for Wednesday, December 23"
+    assert message["Subject"] == "A new question for Gramma: Wednesday, December 23"
     plain, html = (part.get_content() for part in message.iter_parts())
     for body in (plain, html.replace("&#39;", "'")):
         assert question in body and "https://stories.test/gramma/2026-12-23" in body and "Love, Nick" in body
-        assert "Good morning, Gramma!" in body
+        assert "Good morning, Gramma!" in body and "Here's a new question for you!" in body
 
 
 def test_with_an_app_for_each_of_them_every_app_keeps_to_its_own_person(gmail, clock, monkeypatch):

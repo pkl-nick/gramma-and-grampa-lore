@@ -98,7 +98,7 @@ if __name__ == "__main__":
             answer_family={"answer": "At thirteen, Gramma swept Mr. Kowalski's bakery on Dundas Street. He paid her "
                                      "“in quarters, and whatever bread was left from the day before.”\n\n"
                                      "She saved all winter for a blue bicycle, and it was stolen the very first week.",
-                           "stories": []},
+                           "passages": []},
             record_story=notes("The radio under the floorboards", summary="Your brother Pete kept a radio under the "
                                "floorboards, wrapped in a flour sack. When your father caught you listening, he "
                                "asked you to turn it up so he could hear it downstairs."),
@@ -110,6 +110,9 @@ if __name__ == "__main__":
                 card("Tell me about a door you were glad to close behind you.")))
         catch_up.AFTER_A_STORY = 5
         _fill()
-        azure_clients._gpt_client.answers["answer_family"]["stories"] = [knowledge.load("gramma")[-1]["day"]]
+        azure_clients._gpt_client.answers["answer_family"]["passages"] = [
+            {"story": knowledge.load("gramma")[-1]["day"], "quote": quote} for quote in (
+                "Mr. Kowalski had the bakery on Dundas, and he needed somebody to sweep.",
+                "He paid me in quarters, and whatever bread was left from the day before.")]
         import asgi
         uvicorn.run(asgi.application, host="127.0.0.1", port=int(os.environ.get("PORT", 8000)), log_level="warning")

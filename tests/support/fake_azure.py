@@ -131,13 +131,14 @@ class FakeGPT:
 
     def __init__(self, **answers):
         self.answers = answers
+        self.also = {"correct_words": {"corrections": []}}      # what is answered when a test does not care
         self.calls = []
         self.responses = SimpleNamespace(create=self._create)
 
     def _create(self, **request):
         name = request["tool_choice"]["name"]
         self.calls.append((name, request))
-        answer = self.answers[name]
+        answer = self.answers[name] if name in self.answers else self.also[name]
         answer = answer(request) if callable(answer) else answer
         if isinstance(answer, Exception):
             raise answer

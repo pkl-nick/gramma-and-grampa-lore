@@ -16,6 +16,7 @@ One entry per day:
   - told:        fingerprint of the story as it stands, or "" when nothing was told
   - seconds:     how long they talked
   - unfinished:  True when part of a recording still has to be transcribed
+  - unchecked:   True when nobody has gone over it for misheard words (services/misheard.py)
   - memory:      the notes the model took on the story, or None. `memory["read"]` is the
                  fingerprint it read, so a story they added to later is read again.
 The timeline of their life, the open threads and the known people are worked out from
@@ -57,7 +58,7 @@ def update_day(storyteller_id: str, day: str, **changes) -> None:
         days = load(storyteller_id)
         entry = next((d for d in days if d["day"] == day), None)
         if entry is None:
-            entry = {"day": day, "told": "", "seconds": 0, "unfinished": False, "memory": None}
+            entry = {"day": day, "told": "", "seconds": 0, "unfinished": False, "unchecked": False, "memory": None}
             days.append(entry)
             days.sort(key=lambda d: d["day"])
         entry.update(changes)
@@ -134,6 +135,10 @@ def known_people(days: list) -> list:
         for person in entry["memory"]["people"]:
             people[person["name"]] = person["who"] or people.get(person["name"], "")
     return [{"name": name, "who": who} for name, who in people.items()]
+
+
+def known_places(days: list) -> list:
+    return list(dict.fromkeys(place for entry in remembered(days) for place in entry["memory"]["places"]))
 
 
 def open_threads(days: list) -> list:

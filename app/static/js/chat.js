@@ -1,7 +1,8 @@
 /*
-  The family's chat. Every question goes to the grandparent it is meant for, or to both, and
-  each answers from their own stories: her take and his take. The conversation is kept in
-  this page only, and sent along each time.
+  The family's chat. A conversation is with one grandparent or with both, chosen at the top
+  before the first question, and stays that way until a new one is started. With both, each
+  answers from their own stories: her take and his take, side by side. The conversation is
+  kept in this page only, and sent along each time.
 */
 (() => {
   "use strict";
@@ -12,7 +13,10 @@
   const paper = form.querySelector("textarea");
   const button = form.querySelector(".ask button");
   const starters = document.querySelector(".starters");
+  const choice = document.querySelector(".whom");
+  const chosen = document.querySelector(".chosen");
   const messages = [];
+  let whom = people.slice(0, 1);        // whose takes this conversation is about
 
   const make = (parent, tag, className = "", text = "") => {
     const element = parent.appendChild(document.createElement(tag));
@@ -41,12 +45,17 @@
       const found = await response.json();
       if (found.error) throw found;
       write(said, found.answer);
-      for (const story of found.stories) {
-        const memory = make(said, "div", "memory"), link = make(memory, "a", "", story.title);
+      for (const passage of found.passages) {
+        const memory = make(said, "div", "memory");
         memory.dataset.memory = "";
-        Object.assign(link, { href: story.address, target: "_blank", rel: "noopener" });
-        make(link, "span", "", ` · ${story.day}`);
-        if (story.voice) Object.assign(make(memory, "button", "", "▶ Play"), { type: "button" }).dataset.play = story.voice;
+        make(memory, "blockquote", "", `“${passage.quote}”`);
+        const link = make(memory, "a", "", passage.title);
+        Object.assign(link, { href: passage.address, target: "_blank", rel: "noopener" });
+        make(link, "span", "", ` · ${passage.day}`);
+        if (passage.voice) {
+          const play = Object.assign(make(memory, "button", "", "▶ Play"), { type: "button" });
+          Object.assign(play.dataset, { play: passage.voice, from: passage.start, to: passage.end });
+        }
       }
       messages.push({ role: "assistant", who: person.id, text: found.answer });
       return true;
@@ -58,39 +67,29 @@
     }
   };
 
-  /* Asks some of them, and offers to ask whoever is left. */
-  const askThem = async (whom, takes, asked) => {
-    button.disabled = true;
-    takes.classList.toggle("two", takes.children.length + whom.length > 1);
-    const answered = await Promise.all(whom.map(person => take(person, takes, asked)));
-    button.disabled = false;
-    return answered.every(Boolean);
-  };
-
   const ask = async question => {
     if (!question || button.disabled) return;
-    const chosen = new FormData(form).get("whom");
-    const whom = chosen === "" ? people : people.filter(person => person.id === (chosen || people[0].id));
     starters.hidden = true;
-    talked.querySelectorAll(".offer").forEach(other => other.remove());
+    settle();
     paper.value = "";
     grow();
     make(make(talked, "div", "said user"), "p", "", question);
     messages.push({ role: "user", text: question });
-    const asked = messages.slice(), takes = make(talked, "div", "takes");
-    const answered = await askThem(whom, takes, asked);
-    if (!answered && !paper.value) paper.value = question;      // so it does not have to be typed again
+    const asked = messages.slice(), takes = make(talked, "div", whom.length > 1 ? "takes two" : "takes");
+    button.disabled = true;
+    const answered = await Promise.all(whom.map(person => take(person, takes, asked)));
+    button.disabled = false;
+    if (!answered.every(Boolean) && !paper.value) paper.value = question;      // so it does not have to be typed again
     grow();
-    people.filter(person => !whom.includes(person)).forEach(other => {
-      const offer = make(takes.lastElementChild, "button", "offer", `Get ${other.name}'s take`);
-      offer.type = "button";
-      offer.addEventListener("click", () => {
-        if (button.disabled) return;
-        offer.remove();
-        askThem([other], takes, asked);
-      });
-    });
     toTheEnd();
+  };
+
+  /* The conversation has begun, so whose takes it is about is settled. */
+  const settle = () => {
+    if (choice) choice.hidden = true;
+    chosen.hidden = false;
+    chosen.querySelector("strong").textContent =
+      whom.length > 1 ? `${whom.map(person => person.name).join(" and ")}, each their own take` : `${whom[0].name}'s take`;
   };
 
   const grow = () => {
@@ -98,8 +97,12 @@
     if (paper.scrollHeight > paper.offsetHeight) paper.style.height = `${paper.scrollHeight + 2}px`;
   };
 
-  const showChoice = () => form.querySelectorAll(".whom label").forEach(
-    label => label.classList.toggle("on", label.querySelector("input").checked));
+  const choose = () => {
+    if (!choice) return;
+    const picked = choice.querySelector("input:checked").value;
+    whom = picked ? people.filter(person => person.id === picked) : people;
+    choice.querySelectorAll("label").forEach(label => label.classList.toggle("on", label.querySelector("input").checked));
+  };
 
   paper.addEventListener("input", grow);
   paper.addEventListener("keydown", event => {
@@ -108,7 +111,18 @@
       ask(paper.value.trim());
     }
   });
-  form.addEventListener("change", showChoice);
+  if (choice) choice.addEventListener("change", choose);
+  chosen.querySelector("button").addEventListener("click", () => {
+    if (button.disabled) return;        // an answer is on its way
+    talked.querySelectorAll("audio").forEach(player => player.pause());
+    talked.replaceChildren(starters);
+    messages.length = 0;
+    starters.hidden = false;
+    if (choice) choice.hidden = false;
+    chosen.hidden = true;
+    window.scrollTo(0, 0);
+    paper.focus();
+  });
   form.addEventListener("submit", event => {
     event.preventDefault();
     ask(paper.value.trim());
@@ -116,5 +130,5 @@
   starters.addEventListener("click", event => {
     if (event.target.tagName === "BUTTON") ask(event.target.textContent);
   });
-  showChoice();
+  choose();
 })();

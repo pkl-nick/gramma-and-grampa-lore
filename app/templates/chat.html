@@ -1,12 +1,19 @@
 {% set stylesheet = "css/chat.css" %}
 {% set page_kind = "chat" %}
 {% extends "base.html" %}
-{% block title %}Ask {{ asked.name }}{% endblock %}
+{% block title %}Family chat{% endblock %}
 {% block body %}
 <body>
   <header>
-    <h1>Ask {{ asked.name }}</h1>
-    <p>The answers come from what {{ people | map(attribute="name") | join(" and ") }} have told out loud. Ask one of them, or both to get each one's take.</p>
+    <h1>Family chat</h1>
+    {% if people | length > 1 %}
+    <fieldset class="whom">
+      <legend>Whose take do you want in this chat?</legend>
+      {% for person in people %}<label><input type="radio" name="whom" value="{{ person.id }}" autocomplete="off"{{ " checked" if person.id == asked.id }}>{{ person.name }}'s take</label>{% endfor %}
+      <label><input type="radio" name="whom" value="" autocomplete="off">Both</label>
+    </fieldset>
+    {% endif %}
+    <p class="chosen" hidden><strong></strong><button type="button">New chat</button></p>
   </header>
   <div id="talked" role="log">
     <div class="starters">
@@ -16,12 +23,6 @@
     </div>
   </div>
   <form>
-    {% if people | length > 1 %}
-    <fieldset class="whom" aria-label="Whom to ask">
-      {% for person in people %}<label><input type="radio" name="whom" value="{{ person.id }}"{{ " checked" if person.id == asked.id }}>Ask {{ person.name }}</label>{% endfor %}
-      <label><input type="radio" name="whom" value="">Ask both</label>
-    </fieldset>
-    {% endif %}
     <div class="ask">
       <textarea aria-label="Your question" placeholder="Ask anything" rows="1" maxlength="4000"></textarea>
       <button>Ask</button>

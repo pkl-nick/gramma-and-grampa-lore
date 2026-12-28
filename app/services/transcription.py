@@ -96,6 +96,7 @@ class Passage:
     spoken: bool = False        # we heard a voice in it
     pause: float = 0.0          # how long they were quiet before it
     failures: int = 0
+    voice: list = field(default_factory=list)       # when they were speaking: [start, end] in seconds
 
 
 @dataclass
@@ -149,11 +150,21 @@ class LiveTranscript:
                 self.last_sign = time.monotonic()
                 if not passage.spoken:
                     passage.spoken, passage.pause = True, quiet_before
+                self._speaking(passage)
             if self._pauses.passage_is_over():
                 passage.end = self._analysed
                 self.passages.append(Passage(start=self._analysed))
                 self._pauses.start_passage()
         self._more_audio.set()
+
+    def _speaking(self, passage: Passage) -> None:
+        """Add the last frame to the times they were speaking, over gaps too short to be a pause."""
+        end = round(self._analysed / BYTES_PER_SECOND, 1)
+        start = round(end - FRAME_SECONDS, 1)
+        if passage.voice and start - passage.voice[-1][1] <= PauseFinder.SMALL_PAUSE:
+            passage.voice[-1][1] = end
+        else:
+            passage.voice.append([start, end])
 
     async def finish(self, patience: float = 15) -> bool:
         """They are done. Waits for the last words, and returns whether every word made
@@ -187,6 +198,10 @@ class LiveTranscript:
             if row["text"]:
                 story += ("" if not story else "\n\n" if row["paragraph"] else " ") + row["text"]
         return story
+
+    def timing(self) -> list:
+        """What was said when: (words, [[start, end], ...]) for every passage. See services/clips.py."""
+        return [[p.text.strip(), p.voice] for p in self.passages if p.text.strip()]
 
     def start_over(self) -> None:
         """Someone new is watching: the next take_changes gives them everything."""
@@ -337,14 +352,14 @@ class LiveTranscript:
 
 
 async def transcribe_again(audio: bytes, **hints) -> tuple:
-    """Transcribe a stored recording. Returns (text, whether every word made it), or
+    """Transcribe a stored recording. Returns (text, timing, whether every word made it), or
     raises when Azure cannot be reached: then it says nothing about the recording."""
     transcript = LiveTranscript(**hints)
     transcript.hear(audio)
     complete = await transcript.finish(patience=60 + transcript.seconds() / CATCH_UP_SPEED * 2)
     if transcript.trouble and not complete:
         raise ConnectionError("The live transcription could not be reached")
-    return transcript.text(), complete
+    return transcript.text(), transcript.timing(), complete
 
 
 def to_wav(pcm: bytes) -> bytes:

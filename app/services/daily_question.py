@@ -1,5 +1,6 @@
 """
-The question, sent to each grandparent every few days (days.next_after).
+The question, sent to each grandparent on the first day of it, and once more on its last day,
+for any last thoughts (days.next_after). Both go out at the time set on the admin page.
 
 It goes out from your own Gmail, so it arrives from a name they know, and a reply comes
 straight back to you. A text through Twilio is optional and carries the same message.
@@ -43,9 +44,22 @@ def link_for(storyteller: dict, record: dict) -> str:
     return f"{storytellers.address_of(storyteller)}{'' if own else '/' + storyteller['id']}/{record['day']}"
 
 
+def is_last_day(storyteller: dict, record: dict) -> bool:
+    """Whether the next question comes tomorrow. A question of a single day has no last day."""
+    today = storytellers.now_for(storyteller).date()
+    return today == days.next_after(storyteller, record) - timedelta(days=1) and today.isoformat() != record["day"]
+
+
+def _opening(storyteller: dict, record: dict) -> str:
+    return ("Today is the last day for this question. Any last thoughts before we move on to a new one tomorrow?"
+            if is_last_day(storyteller, record) else "Here's a new question for you!")
+
+
 def time_for_it(storyteller: dict, record: dict) -> str:
     """How long they have, so they can pick a good moment. Sent by hand on a later day, the
     question has fewer days left, so then it names the last one."""
+    if is_last_day(storyteller, record):
+        return ""       # the opening says so
     today, following = storytellers.now_for(storyteller).date(), days.next_after(storyteller, record)
     left, last = (following - today).days, following - timedelta(days=1)
     if left < 1:
@@ -57,26 +71,27 @@ def time_for_it(storyteller: dict, record: dict) -> str:
 
 
 def compose_email(storyteller: dict, record: dict) -> EmailMessage:
-    day, question = date.fromisoformat(record["day"]), record["card"]["question"]
+    today, question = storytellers.now_for(storyteller).date(), record["card"]["question"]
     hello, link, sender = storytellers.hello(storyteller), link_for(storyteller, record), COPILOT_CONFIG["sender_name"]
-    rush = time_for_it(storyteller, record)
+    opening, rush = _opening(storyteller, record), time_for_it(storyteller, record)
+    about = "Last day for this question" if is_last_day(storyteller, record) else f"A new question for {storyteller['name']}"
     message = EmailMessage()
     # The date makes every subject different. Otherwise mail apps stack the days into
     # one conversation, and they would open an old question.
-    message["Subject"] = f"{storyteller['name']}'s Storybook for {day:%A}, {day:%B} {day.day}"
+    message["Subject"] = f"{about}: {today:%A}, {today:%B} {today.day}"
     message["From"] = formataddr((sender, COPILOT_CONFIG["gmail_address"]))
     message["To"] = storyteller["email"]
-    message.set_content(f"{hello}\n\nHere's one I'd love to hear!\n\n{question}\n\n"
+    message.set_content(f"{hello}\n\n{opening}\n\n{question}\n\n"
                         + (f"{rush}\n\n" if rush else "") +
                         f"Tap here to tell me!\n{link}\n" + (f"\nLove, {sender}\n" if sender else ""))
     message.add_alternative(_templates.get_template("email.html").render(
-        hello=hello, card=record["card"], link=link, sender=sender, rush=rush), subtype="html")
+        hello=hello, card=record["card"], link=link, sender=sender, opening=opening, rush=rush), subtype="html")
     return message
 
 
 def compose_text(storyteller: dict, record: dict) -> str:
     rush = time_for_it(storyteller, record)
-    return (f"{storytellers.hello(storyteller)} {record['card']['question']} {rush + ' ' if rush else ''}"
+    return (f"{storytellers.hello(storyteller)} {_opening(storyteller, record)} {record['card']['question']} {rush + ' ' if rush else ''}"
             f"Tap here to tell me! {link_for(storyteller, record)}")
 
 
@@ -105,9 +120,19 @@ def send_now(storyteller: dict, address: str) -> bool:
     return True
 
 
+def _key(storyteller: dict, record: dict, way: str) -> str:
+    return f"{way}_last_day" if is_last_day(storyteller, record) else way
+
+
+def _was_sent(storyteller: dict, record: dict, way: str) -> bool:
+    """The last day moves when the family gives them more days, so that one is kept by date."""
+    sent = record.get("sent", {}).get(_key(storyteller, record, way), "")
+    return sent.startswith(storytellers.day_for(storyteller)) if is_last_day(storyteller, record) else bool(sent)
+
+
 def _mark_sent(storyteller: dict, record: dict, way: str) -> None:
     now = storytellers.now_for(storyteller).isoformat(timespec="seconds")
-    record["sent"] = {**record.get("sent", {}), way: now}
+    record["sent"] = {**record.get("sent", {}), _key(storyteller, record, way): now}
     days.mark(storyteller["id"], record["day"], sent=record["sent"])
 
 
@@ -135,11 +160,17 @@ def _due_at(storyteller: dict, now: datetime) -> datetime:
     return datetime.combine(now.date(), datetime.strptime(storyteller["send_at"], "%H:%M").time(), now.tzinfo)
 
 
-def is_due(storyteller: dict) -> bool:
+def _is_time(storyteller: dict) -> bool:
     now = storytellers.now_for(storyteller)
     due = _due_at(storyteller, now)
-    return due <= now < due + timedelta(hours=LATEST_HOURS) and (
-        days.get_day(storyteller["id"], now.date().isoformat()) is not None or days.new_question_on(storyteller) == now.date())
+    return due <= now < due + timedelta(hours=LATEST_HOURS)
+
+
+def _should_go(storyteller: dict, record: dict) -> bool:
+    if is_last_day(storyteller, record):        # one they never got comes again tomorrow, as new
+        return bool(record.get("sent") or days.story_of(record))
+    # Not when they were up early and have told it already.
+    return record["day"] == storytellers.day_for(storyteller) and not days.story_of(record)
 
 
 def next_on(storyteller: dict) -> date:
@@ -159,14 +190,14 @@ def send_due() -> None:
     for storyteller in storytellers.looked_after():
         ways = {"email": (email_configured, send_email), "phone": (text_configured, send_text)}
         ways = {way: send for way, (configured, send) in ways.items() if storyteller[way] and configured()}
-        if not ways or not is_due(storyteller):
+        if not ways or not _is_time(storyteller):
             continue
         record = days.today_for(storyteller)
-        if days.story_of(record):
-            continue        # they were up early and have told it already
+        if not _should_go(storyteller, record):
+            continue
         for way, send in ways.items():
             key = storyteller["id"], way
-            if way in record.get("sent", {}) or time.monotonic() < _try_again_at.get(key, 0):
+            if _was_sent(storyteller, record, way) or time.monotonic() < _try_again_at.get(key, 0):
                 continue
             try:
                 send(storyteller, record)

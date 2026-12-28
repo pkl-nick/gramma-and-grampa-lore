@@ -43,7 +43,8 @@ def _next(storyteller: dict) -> str:
     day = daily_question.next_on(storyteller)
     when = "today" if day.isoformat() == storytellers.day_for(storyteller) else f"on {day:%A}, {day:%B} {day.day}"
     hour = datetime.strptime(storyteller["send_at"], "%H:%M")
-    return (f"The next question goes out {when} at {hour.hour % 12 or 12}:{hour:%M %p}." if storyteller["email"]
+    reminder = " Each one gets a second email on its last day." if storyteller["days_each"] > 1 else ""
+    return (f"The next question goes out {when} at {hour.hour % 12 or 12}:{hour:%M %p}.{reminder}" if storyteller["email"]
             else f"Nothing is sent without an email address. The next question would go out {when}.")
 
 

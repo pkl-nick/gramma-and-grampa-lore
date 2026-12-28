@@ -32,6 +32,8 @@ class ModelSource(Enum):
     """Source / purpose of a model call."""
     # After a story: write down who, where, when, and which doors it left open.
     MEMORY_EXTRACTION = "memory_extraction"
+    # And before that: find the words the microphone misheard.
+    MISHEARD_WORDS = "misheard_words"
     # Before writing questions: choose which earlier stories to reread in full.
     STORY_SELECTION = "story_selection"
     # Write the cards for the coming days.
@@ -81,6 +83,8 @@ SOURCE_CONFIGS: Dict[ModelSource, ModelConfig] = {
     # Careful reading of one story. Everything later is built on these notes, so it is
     # not the place for the cheapest model, but the job is bounded.
     ModelSource.MEMORY_EXTRACTION: ModelConfig(GPT_61_TERRA_MODEL, 16000, "medium"),
+    # Working out what a word was meant to be takes the same care.
+    ModelSource.MISHEARD_WORDS: ModelConfig(GPT_61_TERRA_MODEL, 16000, "medium"),
     # Picking from a list, like few-shot selection.
     ModelSource.STORY_SELECTION: ModelConfig(GPT_6_LUNA_MODEL, 8000, "low"),
     # The question is the product. It runs about once a story per person, in the
@@ -187,6 +191,13 @@ def memory_extraction_call(client, system_prompt: str, user_message: str,
                       function_schema=function_schema, function_name=function_schema["name"])
 
 
+def misheard_call(client, system_prompt: str, user_message: str, function_schema: Dict) -> List[Dict]:
+    """Find the misheard words of a story. Returns [{heard, meant}]."""
+    result, _cost = model_call(client, ModelSource.MISHEARD_WORDS, _system_and_user(system_prompt, user_message),
+                               function_schema=function_schema, function_name=function_schema["name"])
+    return [one for one in result.get("corrections") or [] if isinstance(one, dict)]
+
+
 def story_selection_call(client, system_prompt: str, user_message: str,
                          function_schema: Dict) -> Tuple[List[str], float]:
     """Choose which earlier stories to reread. Returns (days, cost)."""
@@ -216,8 +227,8 @@ def chat_selection_call(client, system_prompt: str, user_message: str, function_
 
 
 def family_chat_call(client, system_prompt: str, material: str, conversation: List[Dict],
-                     function_schema: Dict) -> Tuple[str, List[str]]:
-    """Answer the last message of the conversation. Returns (answer, ids of the stories used).
+                     function_schema: Dict) -> Tuple[str, List[Dict]]:
+    """Answer the last message of the conversation. Returns (answer, [{story, quote}] it rests on).
     The stories come before the conversation, so the next turn finds them in the cache."""
     result, _cost = model_call(client, ModelSource.FAMILY_CHAT,
                                _system_and_user(system_prompt, material) + conversation,
@@ -226,4 +237,5 @@ def family_chat_call(client, system_prompt: str, material: str, conversation: Li
     answer = str(result.get("answer") or "").strip()
     if not answer:
         raise ValueError("The answer is empty")
-    return answer, [story for story in result.get("stories") or [] if isinstance(story, str)]
+    return answer, [{name: str(passage.get(name) or "") for name in ("story", "quote")}
+                    for passage in result.get("passages") or [] if isinstance(passage, dict)]

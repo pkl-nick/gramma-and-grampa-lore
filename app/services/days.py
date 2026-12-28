@@ -23,6 +23,10 @@ from .storytellers import day_for, lock_for
 from .transcription import BYTES_PER_SECOND, to_wav
 
 
+# Seconds of silence between two parts of a story when it is played.
+BREATH = 0.5
+
+
 def next_after(storyteller: dict, record: dict) -> date:
     """The day this question makes way for the next. Only its own day counts, so sending it
     by hand, or once more, never moves their schedule."""
@@ -147,8 +151,25 @@ def _file(storyteller_id: str, record: dict) -> dict:
         storyteller_id, record["day"],
         told=knowledge.fingerprint(story_of(record)),
         seconds=sum(r["seconds"] for r in record["recordings"]),
-        unfinished=any(not r["complete"] for r in record["recordings"]))
+        unfinished=any(not r["complete"] for r in record["recordings"]),
+        unchecked=bool(to_check(record)))
     return record
+
+
+def to_check(record: dict) -> list:
+    """The recordings nobody has gone over for misheard words. What they fixed by hand is right."""
+    covered = _latest_edit(record)["covers"]
+    return [r for r in record["recordings"] if r["complete"] and "corrections" not in r and r["id"] not in covered]
+
+
+def checked(storyteller_id: str, day: str, recording: dict, text: str, corrections: list) -> None:
+    """Keep what services/misheard.py made of a recording, unless it has changed meanwhile."""
+    with lock_for(storyteller_id):
+        record = get_day(storyteller_id, day)
+        now = next((r for r in to_check(record) if r["id"] == recording["id"] and r["text"] == recording["text"]), None)
+        if now:
+            now.update(corrections=corrections, **({"heard": now["text"], "text": text} if corrections else {}))
+            _file(storyteller_id, record)
 
 
 def save_recording(storyteller_id: str, day: str, recording: dict, wav: bytes = None) -> dict:
@@ -255,7 +276,7 @@ def _stitched(parts: tuple) -> bytes:
     for part in parts:
         with wave.open(io.BytesIO(read_bytes(part))) as sound:
             sounds.append(sound.readframes(sound.getnframes()))
-    return to_wav((b"\0" * (BYTES_PER_SECOND // 2 // 2 * 2)).join(sounds))        # half a second to breathe
+    return to_wav((b"\0" * int(BYTES_PER_SECOND * BREATH)).join(sounds))
 
 
 def told_stories(storyteller_id: str) -> list:

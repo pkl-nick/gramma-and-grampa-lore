@@ -21,7 +21,8 @@ async def until(condition, seconds=5):
 
 def tell(audio: bytes, **hints):
     """Transcribe a whole recording. Returns (text, complete)."""
-    return asyncio.run(transcribe_again(audio, **hints))
+    text, _timing, complete = asyncio.run(transcribe_again(audio, **hints))
+    return text, complete
 
 
 def test_words_show_up_while_they_are_still_talking(live):

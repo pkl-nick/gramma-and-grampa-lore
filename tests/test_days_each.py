@@ -1,5 +1,6 @@
 """A new question every few days, and all of those days to answer it."""
 
+import html
 from datetime import date, timedelta
 
 import pytest
@@ -26,6 +27,11 @@ def sent(monkeypatch):
     return out
 
 
+def last_days(each):
+    """The days, out of the fifteen, with a second email: none when a question has a single day."""
+    return [n for n in range(15) if each > 1 and n % each == each - 1]
+
+
 def on(n):
     return (START + timedelta(days=n)).isoformat()
 
@@ -41,9 +47,10 @@ def test_a_new_one_comes_every_so_many_days(gramma, clock, sent, each):
         daily_question.send_due()
         daily_question.send_due()
         assert (expected.isoformat() == on(n)) == (n % each == 0) == (sent[-1][0] == on(n))
+        assert len(sent) == n // each + 1 + sum(m <= n for m in last_days(each))
         assert days.today_for(someone)["day"] == on(n - n % each)
         assert daily_question.next_on(someone).isoformat() == on(n - n % each + each)
-    assert [day for day, _ in sent] == [on(n) for n in range(0, 15, each)]
+    assert [day for day, _ in sent] == sorted([on(n) for n in range(0, 15, each)] + [on(n - each + 1) for n in last_days(each)])
 
 
 def test_an_answer_does_not_bring_the_next_one_sooner(three, clock, sent):
@@ -52,7 +59,7 @@ def test_an_answer_does_not_bring_the_next_one_sooner(three, clock, sent):
     days.save_recording("gramma", on(0), {"id": "r", "started": "x", "seconds": 9.0, "text": "It was winter.", "complete": True})
     clock(f"{on(2)} 23:59")
     daily_question.send_due()
-    assert days.today_for(three)["day"] == on(0) and len(sent) == 1
+    assert days.today_for(three)["day"] == on(0) and len(sent) == 1        # too late at night for the reminder
     clock(f"{on(3)} 09:01")
     daily_question.send_due()
     assert [day for day, _ in sent] == [on(0), on(3)]
@@ -106,10 +113,61 @@ def test_you_choose_how_many(three, clock, no_catch_up, monkeypatch):
         answer = client.post("/admin/gramma", data={**form, "days_each": asked}).get_json()
         assert storytellers.get("gramma")["days_each"] == kept and "without an email address" in answer["next"]
     answer = client.post("/admin/gramma", data={**form, "days_each": "2", "email": "g@home.test"}).get_json()
-    assert answer["next"] == "The next question goes out today at 2:30 PM."
+    assert answer["next"] == "The next question goes out today at 2:30 PM. Each one gets a second email on its last day."
 
 
 def test_it_starts_out_at_three():
     import re
     from pathlib import Path
     assert re.search(r'"days_each": 3,', Path(storytellers.__file__).read_text(encoding="utf-8"))
+
+
+def test_the_last_day_asks_for_last_thoughts(three, clock, sent):
+    clock(f"{on(0)} 09:01")
+    daily_question.send_due()
+    days.save_recording("gramma", on(0), {"id": "r", "started": "x", "seconds": 9.0, "text": "It was winter.", "complete": True})
+    clock(f"{on(1)} 09:01")
+    daily_question.send_due()
+    assert len(sent) == 1
+    clock(f"{on(2)} 08:59")
+    daily_question.send_due()
+    assert len(sent) == 1
+    clock(f"{on(2)} 09:00")
+    daily_question.send_due()
+    daily_question.send_due()
+    assert [day for day, _ in sent] == [on(0)] * 2              # told already or not: there may be more
+    record = days.today_for(three)
+    message = daily_question.compose_email(three, record)
+    assert message["Subject"] == "Last day for this question: Wednesday, December 9"
+    line = "Today is the last day for this question. Any last thoughts before we move on to a new one tomorrow?"
+    for body in [html.unescape(part.get_content()) for part in message.iter_parts()] + [daily_question.compose_text(three, record)]:
+        assert line in body and record["card"]["question"] in body and "No rush" not in body and "new question for you" not in body
+
+
+def test_more_days_move_the_last_one(three, clock, sent):
+    for n in (0, 2):
+        clock(f"{on(n)} 09:01")
+        daily_question.send_due()
+    storytellers.save({**three, "days_each": 5})
+    for n in (3, 4, 5):
+        clock(f"{on(n)} 09:01")
+        daily_question.send_due()
+    assert [day for day, _ in sent] == [on(0), on(0), on(0), on(5)]
+
+
+def test_by_hand_on_the_last_day_it_is_the_reminder(three, clock, sent):
+    clock(f"{on(0)} 09:01")
+    daily_question.send_due()
+    clock(f"{on(2)} 08:00")
+    assert daily_question.send_now(three, three["email"])
+    clock(f"{on(2)} 09:01")
+    daily_question.send_due()
+    assert len(sent) == 2 and set(days.get_day("gramma", on(0))["sent"]) == {"email", "email_last_day"}
+
+
+def test_no_reminder_of_a_question_they_never_got(three, clock, sent):
+    clock(f"{on(0)} 16:00")
+    days.today_for(three)
+    clock(f"{on(2)} 09:01")
+    daily_question.send_due()
+    assert not sent

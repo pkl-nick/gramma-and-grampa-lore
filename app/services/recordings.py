@@ -106,7 +106,7 @@ def _save_story(day: str, recording: Recording, complete: bool) -> dict:
         return days.told_so_far(days.get_day(storyteller_id, day))
     record = days.save_recording(storyteller_id, day, {
         "id": recording.id, "started": recording.started, "seconds": transcript.seconds(),
-        "text": text, "complete": complete,
+        "text": text, "timing": transcript.timing(), "complete": complete,
     }, wav=to_wav(bytes(transcript.audio)))
     print(f"[recordings] saved {transcript.seconds():.0f}s for {storyteller_id} on {day}"
           + ("" if complete else " (some words still to be transcribed)"))

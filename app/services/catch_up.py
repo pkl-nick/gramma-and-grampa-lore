@@ -3,8 +3,9 @@ What happens after a story, while nobody is waiting for it.
 
 `catch_up` goes through what is stored and does whatever is still missing:
   1. transcribes again any recording whose words were cut short,
-  2. takes notes on new and changed stories, which also writes their summary,
-  3. writes fresh question cards once something new has been learned, from a story or
+  2. corrects words that were misheard,
+  3. takes notes on new and changed stories, which also writes their summary,
+  4. writes fresh question cards once something new has been learned, from a story or
      from the family's notes.
 
 Because it only looks at what is missing, it can run at any time and any number of
@@ -18,7 +19,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..shared_utils.azure_clients import aoai_configured
-from . import days, knowledge, questions, storytellers
+from . import days, knowledge, misheard, questions, storytellers
 from .transcription import from_wav, transcribe_again
 
 # Seconds to wait after a story: people often tap the microphone again to add something.
@@ -85,6 +86,11 @@ def catch_up(storyteller: dict) -> None:
                      _finish_transcribing, storyteller, entry["day"])
 
     for entry in knowledge.load(storyteller_id):
+        if entry["told"] and entry.get("unchecked"):
+            _attempt(f"check the words of {storyteller_id} on {entry['day']}", entry["told"],
+                     misheard.look_again, storyteller, entry["day"])
+
+    for entry in knowledge.load(storyteller_id):
         if entry["told"] and (entry["memory"] or {}).get("read") != entry["told"]:
             _attempt(f"take notes on {storyteller_id} on {entry['day']}", entry["told"],
                      _take_notes, storyteller, entry["day"])
@@ -103,11 +109,14 @@ def _finish_transcribing(storyteller: dict, day: str) -> None:
     for recording in record["recordings"]:
         if recording["complete"]:
             continue
-        text, complete = asyncio.run(transcribe_again(from_wav(days.read_audio(recording)), **hints))
+        text, timing, complete = asyncio.run(transcribe_again(from_wav(days.read_audio(recording)), **hints))
         tries = recording.get("tries", 0) + 1
+        if not complete and len(text) <= len(recording["text"]):
+            text, timing = recording["text"], recording.get("timing", [])
         days.save_recording(storyteller["id"], day, {
             **recording,
-            "text": text if complete else max(text, recording["text"], key=len),
+            "text": text,
+            "timing": timing,
             "complete": complete or tries >= MAX_TRIES,
             "tries": tries,
         })

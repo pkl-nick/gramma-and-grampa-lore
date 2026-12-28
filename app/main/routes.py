@@ -2,6 +2,7 @@
 
 import io
 from datetime import date
+from urllib.parse import quote
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, url_for
 
@@ -184,7 +185,16 @@ def answer(storyteller_id):
         if getattr(e, "status_code", None) == 400:
             return jsonify(error="I can't answer that one. Try asking it another way."), 422
         return jsonify(error="I couldn't get to the stories just now. Please try again in a minute."), 503
-    return jsonify(answer=found["answer"], stories=[
-        {"title": s["title"], "day": long_date(s["day"]),
-         "address": link("main.story", storyteller_id=storyteller["id"], day=s["day"]),
-         "voice": link("main.voice", storyteller_id=storyteller["id"], day=s["day"]) if s["aloud"] else ""} for s in found["stories"]])
+    return jsonify(answer=found["answer"], passages=[
+        {"title": p["title"], "day": long_date(p["day"]), "quote": p["quote"],
+         "address": link("main.story", storyteller_id=storyteller["id"], day=p["day"]) + _marked(p["quote"]),
+         **({"voice": link("main.voice", storyteller_id=storyteller["id"], day=p["day"]), "start": p["start"], "end": p["end"]}
+            if "start" in p else {})} for p in found["passages"]])
+
+
+def _marked(words: str) -> str:
+    """The end of an address that has the browser go to these words and mark them. The first and
+    the last few are enough, and work across paragraphs too."""
+    words = words.split()
+    ends = [words] if len(words) <= 8 else [words[:4], words[-4:]]
+    return "#:~:text=" + ",".join(quote(" ".join(end), safe="").replace("-", "%2D") for end in ends)

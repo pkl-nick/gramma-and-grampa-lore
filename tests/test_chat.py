@@ -21,17 +21,17 @@ def ask(client, question="Who had the radio?", who="gramma", earlier=()):
     return client.post(f"/chat/{who}", json={"messages": [*earlier, {"role": "user", "text": question}]})
 
 
-def says(answer="Her brother Pete.", *stories):
-    return {"answer_family": {"answer": answer, "stories": list(stories)}}
+def says(answer="Her brother Pete.", *passages):
+    return {"answer_family": {"answer": answer, "passages": [{"story": day, "quote": quote} for day, quote in passages]}}
 
 
 def test_the_answer_comes_from_the_stories_and_leads_to_them(client, gpt, tell):
-    gpt.answers = says("Her brother Pete.", "2026-12-01", "2026-12-01", "2020-01-01")
+    gpt.answers = says("Her brother Pete.", *[("2026-12-01", "my brother Pete had a radio")] * 2, ("2020-01-01", "x"), ("2026-12-01", "Never said by her at all."))
     tell("2026-12-01", "My brother Pete had a radio.")
     knowledge.update_day("gramma", "2026-12-01", memory={**notes("The radio"), "read": "x"})
-    assert ask(client).get_json() == {"answer": "Her brother Pete.", "stories": [
-        {"title": "The radio", "day": "Tuesday, December 1", "address": "/gramma/stories/2026-12-01",
-         "voice": "/gramma/stories/2026-12-01/voice.wav"}]}
+    assert ask(client).get_json() == {"answer": "Her brother Pete.", "passages": [
+        {"title": "The radio", "day": "Tuesday, December 1", "quote": "My brother Pete had a radio.",
+         "address": "/gramma/stories/2026-12-01#:~:text=My%20brother%20Pete%20had%20a%20radio."}]}
     [material] = gpt.asked_for("answer_family")
     assert "My brother Pete had a radio." in material and "Grew up in Saskatoon." in material
     assert gpt.calls[0][1]["model"] == "gpt-6.1-terra"
@@ -74,7 +74,7 @@ def test_the_page_opens_on_the_one_whose_address_it_is(client, clock, monkeypatc
     monkeypatch.setitem(COPILOT_CONFIG, "addresses", {"gramma": "gramma.test", "grandpa": "grandpa.test"})
     for host, name, other in (("gramma.test", "Gramma", "Grandpa"), ("grandpa.test", "Grandpa", "Gramma")):
         page = client.get("/chat", base_url=f"https://{host}").get_data(as_text=True)
-        assert f"<h1>Ask {name}</h1>" in page and f"checked>Ask {name}<" in page and f">Ask {other}<" in page and "Ask both" in page
+        assert f"checked>{name}'s take<" in page and f">{other}'s take<" in page and ">Both<" in page
         assert re.search(r'id="people"[^>]*>\[\{"address": "/chat/(\w+)"', page)[1] == name.lower()
     assert client.get("/chat/nobody").status_code == 404
 

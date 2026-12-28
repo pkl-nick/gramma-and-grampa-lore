@@ -16,10 +16,10 @@ def test_a_story_is_read_once_and_then_left_alone(gpt, gramma, tell):
     gpt.answers = {"record_story": notes(), "write_cards": cards("What was on the radio that night?")}
     tell("2026-12-01", "My brother hid a radio.")
     catch_up.catch_up(gramma)
-    assert [name for name, _ in gpt.calls] == ["record_story", "write_cards"]
+    assert [name for name, _ in gpt.calls] == ["correct_words", "record_story", "write_cards"]
     assert knowledge.load("gramma")[0]["memory"]["summary"] == "You told about the radio."
     catch_up.catch_up(gramma)
-    assert len(gpt.calls) == 2
+    assert len(gpt.calls) == 3
 
 
 def test_adding_to_a_story_has_it_read_again(gpt, gramma, tell):
@@ -28,7 +28,7 @@ def test_adding_to_a_story_has_it_read_again(gpt, gramma, tell):
     catch_up.catch_up(gramma)
     tell("2026-12-01", "And one night my father found it.", recording_id="later")
     catch_up.catch_up(gramma)
-    assert len(gpt.calls) == 4
+    assert len(gpt.calls) == 6
     assert "My brother hid a radio.\n\nAnd one night my father found it." in gpt.asked_for("record_story")[1]
 
 
