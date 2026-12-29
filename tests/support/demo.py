@@ -11,7 +11,7 @@ import math
 import os
 import tempfile
 from array import array
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 _folder = tempfile.TemporaryDirectory(prefix="grandparents-demo-")
 os.environ.update(LOCAL_DATA_DIR=_folder.name, STORAGE_ACCOUNT_NAME="", GMAIL_ADDRESS="", TWILIO_FROM="",
@@ -21,7 +21,7 @@ import uvicorn  # noqa: E402
 
 from app.copilot.config import COPILOT_CONFIG  # noqa: E402
 from app.copilot.prompts import STARTER_CARDS  # noqa: E402
-from app.services import catch_up, days, knowledge, storytellers  # noqa: E402
+from app.services import catch_up, days, knowledge, storytellers, visits  # noqa: E402
 from app.services.transcription import FRAME_BYTES  # noqa: E402
 from app.shared_utils import azure_clients  # noqa: E402
 
@@ -81,12 +81,25 @@ def _fill() -> None:
         starter = next(c for c in STARTER_CARDS if c["question"] == question)
         days.write_json(days.day_path("gramma", day), {"day": day, "card": starter, "recordings": []})
         knowledge.update_day("gramma", day, card=starter)
-        days.save_recording("gramma", day, {"id": f"demo-{ago}", "started": day, "seconds": 340.0, "text": story,
+        days.save_recording("gramma", day, {"id": f"demo-{ago}", "started": f"{day}T10:00:00-07:00", "seconds": 340.0, "text": story,
                                           "complete": True})
         moments = [dict(zip(("what", "kind", "when", "year"), moment)) for moment in moments]
         knowledge.update_day("gramma", day, memory={
             **notes(title, summary=summary, chapters=[chapter], moments=moments),
             "read": knowledge.load("gramma")[0]["told"]})
+    _visit(today)
+
+
+def _visit(today: date) -> None:
+    """Three weeks of visits, for the plots on the admin page."""
+    zone = storytellers.now_for(storytellers.get("gramma")).tzinfo
+    for site, every in (("gramma", 1), ("grandpa", 4)):
+        events = [{"at": datetime(day.year, day.month, day.day, hour, ago * 7 % 60, tzinfo=zone).isoformat(), "device": "demo",
+                   "page": page, "what": "opened", "detail": ""}
+                  for ago in range(20, 0, -every) for day in [today - timedelta(days=ago)]
+                  for hour, page in ((9, "question"), (15 + ago % 5, "stories"))[:1 + ago % 2]]
+        visits.write_json(visits.visits_path(site), {"events": events, "devices": {"demo": {
+            "name": "", "family": False, "kind": "iPad, Safari", "zone": "", "connection": "", "last": events[-1]["at"]}}})
 
 
 if __name__ == "__main__":

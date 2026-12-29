@@ -12,7 +12,7 @@ from datetime import datetime
 
 from flask import Blueprint, abort, jsonify, render_template, request, url_for
 
-from ..services import catch_up, daily_question, days, knowledge, notes, photos, questions, storytellers, visits
+from ..services import catch_up, daily_question, days, knowledge, notes, photos, questions, storytellers, usage, visits
 from ..shared_utils.azure_clients import aoai_configured
 
 family = Blueprint("family", __name__, url_prefix="/admin")
@@ -132,6 +132,11 @@ def send_now(storyteller_id):
         return jsonify(message=f"It did not go out: {type(e).__name__}: {e}")
     return jsonify(**_question(person), next=_next(person), message=f"Sent to {address}." if counted else
                    f"Sent to {address}, as a test: it is not the address saved for {person['name']}.")
+
+
+@family.route("/usage")
+def usage_numbers():
+    return jsonify(usage.plots(min(max(request.args.get("days", 30, int), 0), 3650), request.args.get("who") == "everyone"))
 
 
 @family.route("/visits/<site>/<device>", methods=["POST"])

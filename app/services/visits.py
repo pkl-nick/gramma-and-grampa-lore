@@ -20,7 +20,7 @@ from ..copilot.config import COPILOT_CONFIG, visits_path
 from ..shared_utils.blob_factory import read_json, write_json
 from . import storytellers
 
-EVENTS_KEPT = 1000
+EVENTS_KEPT = 5000          # many months, for the plots (services/usage.py)
 DEVICES_KEPT = 100
 MOST_A_MINUTE = 60          # anyone can send these, so there is an end to it
 SAME_VISIT = timedelta(minutes=10)

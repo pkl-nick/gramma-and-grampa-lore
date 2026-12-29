@@ -97,8 +97,20 @@
     </section>
     {% endfor %}
 
-    <section>
-      <h2>Visits</h2>
+    <section id="usage" data-numbers="{{ url_for('family.usage_numbers') }}">
+      <h2>Usage</h2>
+      <p>How and when their sites are used. A device counts as the family's once it has opened this page.</p>
+      <div class="filters">
+        <label>Show<select id="usage-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">Since the start</option></select></label>
+        <label>Visits by<select id="usage-who"><option value="them" selected>Everyone but the family</option><option value="everyone">Everyone</option></select></label>
+      </div>
+      <p role="status"></p>
+      <dl class="facts"></dl>
+      <div class="legend"></div>
+      <div class="plots"></div>
+      <details><summary>The numbers in tables</summary><div class="tables"></div></details>
+      <details>
+      <summary>Devices and the full log</summary>
       <p>Which devices opened their sites, and how the microphone did. Give a device a name to tell who it is. A connection is one home's internet, so two devices with the same number are in the same place.</p>
       {% for device in visits.devices %}
       <form class="device" action="{{ url_for('family.name_device', site=device.site_id, device=device.id) }}">
@@ -113,10 +125,12 @@
         <li{% if event.trouble %} class="trouble"{% endif %}><b>{{ event.text }}</b><small>{{ event.who }}{% if event.site %} · {{ event.site }}{% endif %} · {{ event.when }}</small></li>
         {% else %}<li>Nobody yet.</li>{% endfor %}
       </ul>
+      </details>
     </section>
   </main>
   <script src="{{ url_for('static', filename='js/voice.js') }}"></script>
   <script src="{{ url_for('static', filename='js/play.js') }}"></script>
   <script src="{{ url_for('static', filename='js/family.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/usage.js') }}"></script>
 </body>
 {% endblock %}

@@ -176,6 +176,83 @@ blockquote { margin: 0 0 .9rem; font-family: Georgia, serif; font-size: 1.25rem;
 .coming-up:not(:empty) + .none { display: none; }
 .none { margin: 0; color: var(--quiet); }
 
+/* ── Usage ──────────────────────────────────────────────────────────────── */
+
+#usage { --s0: #257de0; --s1: #f47230; --s2: #00b894; --grid: #e7e7e7; }
+#usage .s0 { background: var(--s0); }
+#usage .s1 { background: var(--s1); }
+#usage .s2 { background: var(--s2); }
+#usage > [role=status]:empty { display: none; }
+#usage.waiting .plots, #usage.waiting .facts { opacity: .5; }
+
+select {
+  display: block;
+  width: 100%;
+  height: 2.9rem;
+  margin-top: .3rem;
+  padding: 0 .7rem;
+  border: 1px solid #a9a69c;
+  border-radius: .6rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.filters { display: flex; flex-wrap: wrap; column-gap: 1rem; }
+.filters label { flex: 0 1 15rem; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; margin: 0 0 1.4rem; }
+.facts dt { color: var(--quiet); font-size: .85rem; }
+.facts dd { margin: 0; font-size: 1.1rem; font-weight: 600; }
+
+.legend { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; font-size: .9rem; }
+.legend i { display: inline-block; width: .7rem; height: .7rem; margin-right: .4rem; border-radius: 3px; }
+
+.plot { margin: 1.6rem 0 0; }
+.plot figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .8rem; margin-bottom: 1.6rem; }
+.plot figcaption small { flex-basis: 100%; }
+
+.area { position: relative; }
+.area:not(.sideways) { height: 9rem; padding-left: 2rem; }
+.line { position: absolute; right: 0; left: 2rem; height: 0; text-indent: -2rem; border-top: 1px solid var(--grid); color: var(--quiet); font-size: .75rem; line-height: 0; }
+.line:nth-child(3) { border-color: #c2c2c2; }
+.bars { display: flex; position: relative; height: 100%; }
+.band { display: flex; flex: 1 1 0; position: relative; justify-content: center; min-width: 0; }
+.band.on .stack { filter: brightness(1.12); }
+.area:not(.sideways) .band.on { background: rgba(0, 0, 0, .05); }
+.stack { display: flex; flex-direction: column-reverse; width: 68%; max-width: 24px; height: 100%; }
+.stack i { flex: none; border: solid #fff; border-width: 2px 0 0; background-clip: padding-box !important; }
+.stack i:last-of-type { border-width: 0; border-radius: 4px 4px 0 0; }
+.peak { position: absolute; padding-bottom: .1rem; font-size: .8rem; font-weight: 600; line-height: 1.2; }
+.empty { position: absolute; top: 40%; right: 0; left: 2rem; margin: 0; color: var(--quiet); text-align: center; pointer-events: none; }
+
+.ticks { display: flex; margin: .4rem 0 0 2rem; color: var(--quiet); font-size: .75rem; }
+.ticks span { display: flex; flex: 1 1 0; justify-content: center; min-width: 0; white-space: nowrap; }
+.ticks span[hidden] { display: flex; visibility: hidden; }
+
+.sideways .bars { display: block; height: auto; }
+.sideways .band { align-items: center; justify-content: flex-start; padding: .3rem 0; font-size: .9rem; }
+.sideways .name { flex: 0 0 6rem; }
+.sideways .stack { flex: 1; flex-direction: row; align-items: center; width: auto; max-width: none; height: 1.1rem; padding-right: 2rem; }
+.sideways .stack i { height: 100%; border-width: 0 2px 0 0; }
+.sideways .stack i:last-of-type { border-width: 0; border-radius: 0 4px 4px 0; }
+.sideways .value { margin-left: .4rem; font-size: .8rem; font-weight: 600; }
+.sideways .empty { display: none; }
+
+.tip { position: absolute; z-index: 1; width: max-content; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); color: var(--quiet); font-size: .85rem; pointer-events: none; }
+.tip[hidden] { display: none; }
+.tip b { color: var(--ink); }
+.tip i { display: inline-block; width: .8rem; height: 3px; margin-right: .4rem; vertical-align: middle; }
+
+#usage details { margin-top: 1.4rem; }
+#usage summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+#usage details > p { margin-top: .8rem; }
+.tables { overflow-x: auto; }
+.tables table { width: 100%; margin-top: 1rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tables caption { font-weight: 600; text-align: left; }
+.tables th, .tables td { padding: .3rem .5rem .3rem 0; border-top: 1px solid var(--line); font-weight: 400; text-align: left; }
+
 /* ── Visits ─────────────────────────────────────────────────────────────── */
 
 .device label { font-weight: 400; }
