@@ -563,6 +563,57 @@ nav {
   .mic svg { width: 2rem; height: 2rem; }
 }
 
+/* ── Large text set on their iPhone or iPad ─────────────────────────────── */
+
+/* templates/base.html sets this class, and --text: how much larger the words should be.
+   They grow with it for as long as whole words fit on a line. */
+.big body { overflow-wrap: break-word; }
+.big .card, .big .long .card { font-size: min(calc(1.7rem * var(--text)), 8.4vmin); }
+.big .story, .big .words, .big .editor textarea { font-size: min(calc(1.5rem * var(--text)), 9.4vmin); line-height: 1.4; }
+.big .open strong, .big .editor h2 { font-size: min(calc(1.6rem * var(--text)), 9vmin); }
+.big .reading h1 { font-size: min(calc(2.2rem * var(--text)), 10vmin); }
+.big #hello, .big #note, .big #hint, .big .help, .big .editor .help, .big .open span, .big .reading h2,
+.big .back, .big #talk { font-size: min(calc(1.3rem * var(--text)), 7.6vmin); line-height: 1.25; }
+.big #hello::first-line { font-size: 1em; }
+.big .menu, .big .tools button { font-size: min(calc(1.15rem * var(--text)), 6.6vmin); }
+.big [data-state="listening"] .card, .big [data-state="saving"] .card,
+.big [data-state="saved"] .card, .big [data-state="blocked"] .card { font-size: min(calc(1.25rem * var(--text)), 6.6vmin); }
+
+/* The question and the button come first, so the photos and the small talk make room. */
+.big .photos { --row: 13vh; }
+.big .arrows { display: none; }
+.big .menu { padding: .3rem .8rem; }
+.big #hello { max-height: 1.25em; margin-bottom: .5rem; overflow: hidden; }
+.big .card { padding: 1rem 1.2rem; }
+.big .story { min-height: 6.5rem; padding: .6rem .9rem; }
+.big .bar { padding-bottom: .6rem; }
+.big #talk { min-height: 4.6rem; padding: .5rem .8rem; }
+.big .mic { width: 3rem; height: 3rem; margin-right: .8rem; }
+.big .mic svg { width: 2rem; height: 2rem; }
+.big .tools { margin-top: .5rem; }
+.big .tools button { min-height: 2.8rem; padding: .3rem .5rem; }
+
+/* While they talk nothing may hide the newest words, so the page is exactly as high as the
+   screen, and the question gives up its room first. */
+.big .today[data-state="listening"], .big .today[data-state="saving"] { height: 100%; }
+.big [data-state="listening"] main, .big [data-state="saving"] main { min-height: 0; }
+.big [data-state="listening"] #note, .big [data-state="saving"] #note { padding-top: .5rem; }
+.big [data-state="listening"] .story, .big [data-state="saving"] .story { flex: 1 0 6.5rem; margin: .5rem 0; }
+.big [data-state="listening"] .card, .big [data-state="saving"] .card {
+  flex: 0 1 auto;
+  min-height: 3.4em;
+  overflow-y: auto;
+  padding: .7rem 1rem;
+  font-size: min(calc(1.25rem * var(--text)), 5.8vmin);
+}
+.big [data-state="listening"] .card::after, .big [data-state="saving"] .card::after { display: none; }
+
+@media (max-height: 500px) {
+  .big [data-state="listening"] .card, .big [data-state="saving"] .card,
+  .big [data-state="listening"] #note, .big [data-state="saving"] #note { display: none; }
+  .big [data-state="listening"] .story, .big [data-state="saving"] .story { flex-basis: 5rem; min-height: 5rem; margin-top: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fresh { animation: none; }
   .photos, [data-state="listening"] .mic { transition: none; }

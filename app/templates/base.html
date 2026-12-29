@@ -9,6 +9,17 @@
   <link rel="icon" href="{{ url_for('static', filename='icon.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename=stylesheet | default('css/app.css')) }}">
+  <script>
+    /* The page follows the text size of the iPhone (css/app.css). Past a point only the words
+       grow and not the space around them, or the buttons would cover the question. */
+    (function (page) {
+      var size = parseFloat(getComputedStyle(page).fontSize), most = 20;
+      if (size <= most) return;
+      page.className = "big";
+      page.style.fontSize = most + "px";
+      page.style.setProperty("--text", size / most);
+    })(document.documentElement);
+  </script>
   {% if page_kind %}<script src="{{ url_for('static', filename='js/visit.js') }}"></script>{% endif %}
 </head>
 {% block body %}{% endblock %}

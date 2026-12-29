@@ -31,6 +31,8 @@ Open <http://localhost:8000> for their pages and <http://localhost:8000/admin> f
 4. **The next questions.** `gpt-6-luna` picks the earlier stories worth going back to, and `gpt-6.2-sol` writes the coming cards. Some go deeper, some open something new.
 5. **The chat.** `gpt-6.1-terra` answers the family from the stories. At the top you choose whose take a conversation is about: hers, his, or both, each on their own; **New chat** lets you choose again. Under an answer are the sentences it rests on, with a link that marks them in the story and a **Play** button for just that part of the recording (`app/services/clips.py` works out where it is). It reads all of them while they fit; after about a month of long stories it first picks the ones that matter to the question. The two apps share one storage account, so either address can ask either of them. Nothing said in the chat is kept.
 
+Their pages follow the text size set on their iPhone. At the large ones only the words grow, the photos make room, and the question and the button stay in view.
+
 Everything is kept as files in one Blob container: a JSON document per day, the recordings, the photos, and the notes made from them. There is no database and no ChromaDB. ChromaDB keeps its data in SQLite, and App Service's permanent disk is a network share where SQLite's file locking is unreliable. Two people with one story a day also stay small enough for a model to read the notes itself, and choosing what to ask next takes judgment, not similarity search.
 
 ## Set it up in Azure

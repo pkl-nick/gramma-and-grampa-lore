@@ -183,3 +183,9 @@ def test_every_chapter_has_a_card_color():
     colors = app.jinja_env.get_template("colors.html").module.CARD_COLORS
     assert set(colors) == set(CHAPTERS)
     assert all(re.fullmatch("#[0-9a-f]{6}", color) for color in colors.values())
+
+
+def test_large_text_on_an_iphone_is_handled_before_the_page_shows(no_catch_up, gramma, clock):
+    page = app.test_client().get("/gramma").get_data(as_text=True)
+    head = page[:page.index("</head>")]
+    assert head.index("css/app.css") < head.index("getComputedStyle(page).fontSize")      # the size comes from there
